@@ -6,13 +6,12 @@ import cats.syntax.all.*
 import com.nimbusds.jwt.{JWTClaimsSet, SignedJWT}
 import java.time.Instant
 import scala.concurrent.duration.*
-import scala.jdk.CollectionConverters.*
 
 import identitychaining.model.*
 import identitychaining.model.jwt.ExpectedJwtType
 import identitychaining.model.keys.KeySource
 import identitychaining.model.tokenexchange.{SubjectTokenError, ValidatedSubjectToken}
-import identitychaining.service.jwt.JoseService
+import identitychaining.service.jwt.JwtService
 import identitychaining.service.keys.KeyResolutionService
 
 /** Accepts JWT access tokens (RFC 9068) that this AS issued, as the `subject_token` of an exchange.
@@ -51,7 +50,7 @@ final class SelfIssuedAccessTokenValidationService[F[_]: Sync](
     val checks: Result[ValidatedSubjectToken] = for {
       _        <- EitherT.cond[F](supportedTypes.contains(tokenType), (), SubjectTokenError.UnsupportedType(tokenType))
       now      <- EitherT.liftF(Clock[F].realTimeInstant)
-      (jwt, c) <- EitherT.fromEither[F](JoseService.parse(token.value, maxTokenBytes).leftMap(invalid))
+      (jwt, c) <- EitherT.fromEither[F](JwtService.parse(token.value, maxTokenBytes).leftMap(invalid))
       _        <- EitherT.cond[F](accessTokenType.accepts(jwt.getHeader), (), invalid("typ must be at+jwt"))
       _        <- EitherT.cond[F](
         allowedAlgorithms.contains(jwt.getHeader.getAlgorithm),
@@ -68,11 +67,11 @@ final class SelfIssuedAccessTokenValidationService[F[_]: Sync](
   private def verify(jwt: SignedJWT): Result[Unit] = {
     val bad = SubjectTokenError.Invalid("signature does not verify")
     EitherT(resolver.keysFor(keys)).leftMap(SubjectTokenError.KeysUnavailable(_)).flatMap { set =>
-      JoseService.verify(jwt, set) match {
+      JwtService.verify(jwt, set) match {
         case Some(ok) => EitherT.cond[F](ok, (), bad)
         case None     =>
           EitherT(resolver.refresh(keys)).leftMap(SubjectTokenError.KeysUnavailable(_)).flatMap { fresh =>
-            EitherT.cond[F](JoseService.verify(jwt, fresh).contains(true), (), bad)
+            EitherT.cond[F](JwtService.verify(jwt, fresh).contains(true), (), bad)
           }
       }
     }
@@ -84,34 +83,17 @@ final class SelfIssuedAccessTokenValidationService[F[_]: Sync](
       now: Instant
   ): Either[SubjectTokenError, ValidatedSubjectToken] = {
     def invalid(reason: String) = SubjectTokenError.Invalid(reason)
-    val skew                    = clockSkew.toMillis
     for {
-      sub <- Subject.either(Option(c.getSubject).getOrElse("")).leftMap(_ => invalid("sub is missing"))
-      exp <- Option(c.getExpirationTime).map(_.toInstant).toRight(invalid("exp is missing"))
-      _   <- Either.cond(now.isBefore(exp.plusMillis(skew)), (), invalid("expired"))
-      _   <- Either.cond(
-        Option(c.getIssueTime).forall(!_.toInstant.isAfter(now.plusMillis(skew))),
-        (),
-        invalid("iat is in the future")
-      )
-      _ <- Either.cond(
-        Option(c.getNotBeforeTime).forall(!_.toInstant.isAfter(now.plusMillis(skew))),
-        (),
-        invalid("nbf is in the future")
-      )
-      tokenClient <- JoseService.stringClaim(c, "client_id").leftMap(invalid)
+      sub         <- Subject.either(Option(c.getSubject).getOrElse("")).leftMap(_ => invalid("sub is missing"))
+      times       <- JwtService.checkTimes(c, now, clockSkew).leftMap(e => invalid(e.message))
+      tokenClient <- JwtService.stringClaim(c, "client_id").leftMap(invalid)
       _           <- Either.cond(
         !requireSameClient || (tokenClient.isDefined && tokenClient == client.map(c => c: String)),
         (),
         SubjectTokenError.NotForThisClient
       )
-      scopeStr <- JoseService.stringClaim(c, "scope").leftMap(invalid)
+      scopeStr <- JwtService.stringClaim(c, "scope").leftMap(invalid)
       scope    <- scopeStr.traverse(Scope.parse).leftMap(e => invalid(s"scope: $e"))
-    } yield ValidatedSubjectToken(sub, scope, Some(exp), extraClaims(c))
+    } yield ValidatedSubjectToken(sub, scope, Some(times.expiresAt), JwtService.extraClaims(c))
   }
-
-  private def extraClaims(c: JWTClaimsSet): Map[ExtraClaimName, AnyRef] =
-    c.getClaims.asScala.toMap.flatMap { case (name, value) =>
-      ExtraClaimName.option(name).flatMap(n => Option(value).map(n -> _))
-    }
 }

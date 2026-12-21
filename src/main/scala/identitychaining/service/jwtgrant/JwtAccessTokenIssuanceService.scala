@@ -12,6 +12,7 @@ import identitychaining.model.*
 import identitychaining.model.clientauth.AuthenticatedClient
 import identitychaining.model.jwt.SigningKey
 import identitychaining.model.jwtgrant.{GrantedAccess, IssuedAccessToken, ValidatedJwtAuthorizationGrant}
+import identitychaining.service.jwt.JwtService
 
 /** JWT access tokens in the form of RFC 9068: `typ` `at+jwt`, `iss`, `sub` (the local subject), `aud` (the resource, or
   * the config's default), `iat`, `exp`, `jti`, `client_id` of the authenticated client, `scope`, and the claims the
@@ -44,7 +45,10 @@ final class JwtAccessTokenIssuanceService[F[_]: Sync](config: JwtAuthorizationGr
           .expirationTime(Date.from(exp))
           .jwtID(UUID.randomUUID().toString)
           .build()
-        IssuedAccessToken(IssuedToken.signed(key.sign(typ, claims)), config.accessTokenTtl.toSeconds.max(1L))
+        IssuedAccessToken(
+          IssuedToken.signed(JwtService.sign(key, typ, claims)),
+          config.accessTokenTtl.toSeconds.max(1L)
+        )
       }
     }
 }

@@ -1,10 +1,11 @@
 package identitychaining.model.tokenexchange
 
+import cats.data.Ior
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import munit.FunSuite
 
 import identitychaining.model.*
-import identitychaining.model.oauth.TokenRequestForm
+import identitychaining.model.oauth.{OAuthErrorCode, TokenRequestForm}
 import identitychaining.testkit.TestValues.*
 
 /** The token exchange request and response as the client and A's token endpoint exchange them. */
@@ -17,11 +18,18 @@ class TokenExchangeMessagesSuite extends FunSuite {
     val request = TokenExchangeRequest(
       valid(SubjectToken.either("eyJ.subject.token")),
       TokenTypeId.AccessToken,
-      Some(valid(ResourceUri.either("https://as.b.example/auth"))),
-      None,
+      Ior.both(valid(ResourceUri.either("https://as.b.example/auth")), Audience("b.example")),
       Some(Set(Scope("read")))
     )
     assertEquals(TokenExchangeRequest.from(TokenRequestForm.of(request.toForm*)), Right(request))
+  }
+
+  test("a request that names no target is refused (RFC 10092 section 2.3.1)") {
+    val form = TokenRequestForm.of(
+      "subject_token"      -> "eyJ.subject.token",
+      "subject_token_type" -> TokenTypeId.AccessToken
+    )
+    assertEquals(TokenExchangeRequest.from(form).left.map(_.error), Left(OAuthErrorCode.InvalidTarget))
   }
 
   test("the response is sent with issued_token_type jwt and token_type N_A (RFC 10092 section 2.3.3)") {

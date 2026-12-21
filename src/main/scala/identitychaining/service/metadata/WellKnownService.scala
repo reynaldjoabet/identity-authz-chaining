@@ -1,4 +1,4 @@
-package identitychaining.model.metadata
+package identitychaining.service.metadata
 
 import cats.syntax.all.*
 import java.net.URI
@@ -7,7 +7,7 @@ import scala.util.Try
 import identitychaining.model.*
 
 /** The well-known URLs where an AS or a protected resource publishes its metadata. */
-object WellKnown {
+object WellKnownService {
 
   /** RFC 8414 section 3: `/.well-known/oauth-authorization-server`, between the host and the issuer's path. */
   def authorizationServer(issuer: IssuerId): HttpsUrl = {

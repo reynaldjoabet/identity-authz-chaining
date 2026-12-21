@@ -1,5 +1,6 @@
 package identitychaining.model.tokenexchange
 
+import cats.data.Ior
 import cats.syntax.all.*
 
 import identitychaining.model.*
@@ -7,12 +8,15 @@ import identitychaining.model.oauth.{GrantType, OAuthError, TokenRequestForm}
 
 /** The token exchange request (RFC 8693 section 2.1; RFC 10092 section 2.3.1), with the parameters identity chaining
   * uses. The client writes it with [[toForm]] and A's token endpoint reads it with [[TokenExchangeRequest.from]].
+  *
+  * @param target
+  *   domain B, named by `resource`, `audience` or both. RFC 10092 section 2.3.1 requires one of them, so a request
+  *   without a target cannot be built.
   */
 private[identitychaining] final case class TokenExchangeRequest(
     subjectToken: SubjectToken,
     subjectTokenType: TokenTypeId,
-    resource: Option[ResourceUri],
-    audience: Option[Audience],
+    target: Ior[ResourceUri, Audience],
     scope: Option[Set[Scope]]
 ) {
 
@@ -23,7 +27,7 @@ private[identitychaining] final case class TokenExchangeRequest(
       "subject_token"        -> subjectToken.value,
       "subject_token_type"   -> (subjectTokenType: String),
       "requested_token_type" -> TokenTypeId.Jwt
-    ) ++ resource.map(r => "resource" -> (r: String)) ++ audience.map(a => "audience" -> (a: String)) ++
+    ) ++ target.left.map(r => "resource" -> (r: String)) ++ target.right.map(a => "audience" -> (a: String)) ++
       scope.map(s => "scope" -> Scope.render(s))
 }
 
@@ -55,6 +59,9 @@ private[identitychaining] object TokenExchangeRequest {
         case a :: Nil => Audience.either(a).bimap(e => OAuthError.invalidTarget(s"audience: $e"), Some(_))
         case _        => Left(OAuthError.invalidTarget("only one audience per request is supported"))
       }
+      target <- Ior
+        .fromOptions(resource, audience)
+        .toRight(OAuthError.invalidTarget("resource or audience is required"))
       scope <- form.scope
-    } yield TokenExchangeRequest(token, tokenType, resource, audience, scope)
+    } yield TokenExchangeRequest(token, tokenType, target, scope)
 }

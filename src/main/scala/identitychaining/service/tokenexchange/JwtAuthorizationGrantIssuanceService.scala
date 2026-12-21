@@ -11,6 +11,7 @@ import identitychaining.config.TokenExchangeConfig
 import identitychaining.model.*
 import identitychaining.model.jwt.SigningKey
 import identitychaining.model.tokenexchange.{JwtAuthorizationGrant, TargetDomain, TranscribedClaims}
+import identitychaining.service.jwt.JwtService
 
 /** Signs the JWT authorization grant (RFC 10092 section 2.3.3).
   *
@@ -47,7 +48,7 @@ final class JwtAuthorizationGrantIssuanceService[F[_]: Sync](config: TokenExchan
           .jwtID(UUID.randomUUID().toString)
           .build()
         JwtAuthorizationGrant(
-          Assertion.signed(key.sign(config.grantType.headerValue, claims)),
+          Assertion.signed(JwtService.sign(key, config.grantType.headerValue, claims)),
           math.max(1L, (exp.toEpochMilli - now.toEpochMilli) / 1000)
         )
       }

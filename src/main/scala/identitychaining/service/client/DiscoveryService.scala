@@ -9,7 +9,8 @@ import scala.concurrent.duration.*
 import identitychaining.http.client.{emberClient, getJson}
 import identitychaining.model.*
 import identitychaining.model.client.{ChainingClientError, RemoteAuthorizationServer}
-import identitychaining.model.metadata.{IssuerMetadata, ProtectedResourceMetadata, WellKnown}
+import identitychaining.model.metadata.{IssuerMetadata, ProtectedResourceMetadata}
+import identitychaining.service.metadata.WellKnownService
 
 /** Finds ASes from published metadata: which AS protects a resource (RFC 9728), and where an AS's token endpoint is
   * (RFC 8414). Usable on its own, e.g. to fill in a [[identitychaining.config.ChainingClientConfig]] at start-up.
@@ -25,7 +26,7 @@ final class DiscoveryService[F[_]: Async](
     * metadata's `resource` MUST be the identifier asked for (RFC 9728 section 3.3).
     */
   def authorizationServers(resource: HttpsUrl): F[Either[ChainingClientError, List[IssuerId]]] =
-    WellKnown.protectedResource(resource) match {
+    WellKnownService.protectedResource(resource) match {
       case Left(e)    => InvalidResponse(e).asLeft[List[IssuerId]].pure[F]
       case Right(url) =>
         client.getJson(url, maxBodyBytes, timeout).map {
@@ -43,7 +44,7 @@ final class DiscoveryService[F[_]: Async](
 
   /** An AS's token endpoint from its RFC 8414 metadata, whose `issuer` MUST be the one asked for (section 3.3). */
   def authorizationServer(issuer: IssuerId): F[Either[ChainingClientError, RemoteAuthorizationServer]] =
-    client.getJson(WellKnown.authorizationServer(issuer), maxBodyBytes, timeout).map {
+    client.getJson(WellKnownService.authorizationServer(issuer), maxBodyBytes, timeout).map {
       _.leftMap(Transport(_)).flatMap { body =>
         for {
           md  <- IssuerMetadata.parse(body).leftMap(e => InvalidResponse(s"issuer metadata: $e"))

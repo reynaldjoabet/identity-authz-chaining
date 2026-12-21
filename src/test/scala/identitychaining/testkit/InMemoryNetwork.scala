@@ -10,9 +10,9 @@ import org.typelevel.log4cats.LoggerFactory
 import identitychaining.http.server.AuthorizationServerRoutes
 import identitychaining.model.*
 import identitychaining.model.keys.{KeySource, RemoteKeys}
-import identitychaining.model.metadata.AuthorizationServerMetadata
 import identitychaining.service.clientauth.ClientAuthenticationService
 import identitychaining.service.keys.KeyResolutionService
+import identitychaining.service.metadata.MetadataService
 import identitychaining.service.oauth.GrantTypeService
 import identitychaining.testkit.DomainA.*
 import identitychaining.testkit.DomainB.*
@@ -72,7 +72,8 @@ object InMemoryNetwork {
     valid(
       AuthorizationServerRoutes[IO](
         List(handler),
-        AuthorizationServerMetadata.of(issuer, tokenEndpoint, List(handler.grantType), clients.methods, Some(jwksUri)),
+        MetadataService
+          .authorizationServerMetadata(issuer, tokenEndpoint, List(handler.grantType), clients.methods, Some(jwksUri)),
         Some(keys)
       )
     )

@@ -1,6 +1,6 @@
 package identitychaining.service.tokenexchange
 
-import cats.data.EitherT
+import cats.data.{EitherT, Ior}
 import cats.effect.Sync
 import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
@@ -8,7 +8,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import identitychaining.config.TokenExchangeConfig
 import identitychaining.model.*
 import identitychaining.model.clientauth.AuthenticatedClient
-import identitychaining.model.oauth.{BasicCredentials, GrantType, OAuthError, TokenRequestForm}
+import identitychaining.model.oauth.{BasicCredentials, GrantType, OAuthError, OAuthErrorCode, TokenRequestForm}
 import identitychaining.model.tokenexchange.{
   SubjectTokenError,
   TargetDomain,
@@ -59,8 +59,8 @@ final class TokenExchangeService[F[_]: Sync](
         (),
         OAuthError.invalidClient("client authentication is required", basic.isDefined)
       )
-      request <- EitherT.fromEither[F](TokenExchangeRequest.from(form))
-      target  <- EitherT(resolveTarget(request.resource, request.audience))
+      request <- EitherT.fromEither[F](TokenExchangeRequest.from(form).leftMap(withErrorUri))
+      target  <- EitherT(resolveTarget(request.target))
         .leftMap(e => OAuthError.invalidTarget(e).copy(uri = config.errorUri))
       // A public client is named by its client_id, which it is not proven to own.
       clientId <- EitherT.fromEither[F](requesterOf(client, form))
@@ -93,25 +93,27 @@ final class TokenExchangeService[F[_]: Sync](
       Either.cond(g == grantType.value, (), OAuthError.unsupportedGrantType(s"unsupported grant_type $g"))
     }
 
-  /** The domain a request names. RFC 8693 lets a request name its target with `resource`, `audience` or both; RFC 10092
-    * requires one of them (section 2.3.1). If both are sent they must name the same domain.
+  /** The domain a request names. RFC 8693 lets a request name its target with `resource`, `audience` or both; if both
+    * are sent they must name the same domain.
     */
-  private def resolveTarget(
-      resource: Option[ResourceUri],
-      audience: Option[Audience]
-  ): F[Either[String, TargetDomain]] = {
-    val byR = resource.traverse(r => targets.forResource(r).map(_.toRight(s"resource $r is not a known domain")))
-    val byA = audience.traverse(a => targets.forAudience(a).map(_.toRight(s"audience $a is not a known domain")))
-    (byR, byA).mapN { (fromResource, fromAudience) =>
-      (fromResource.sequence, fromAudience.sequence).tupled.flatMap {
-        case (None, None)                       => Left("resource or audience is required")
-        case (Some(d), None)                    => Right(d)
-        case (None, Some(d))                    => Right(d)
-        case (Some(r), Some(a)) if r.id == a.id => Right(r)
-        case (Some(_), Some(_))                 => Left("resource and audience name different domains")
-      }
+  private def resolveTarget(target: Ior[ResourceUri, Audience]): F[Either[String, TargetDomain]] = {
+    def byResource(r: ResourceUri) = targets.forResource(r).map(_.toRight(s"resource $r is not a known domain"))
+    def byAudience(a: Audience)    = targets.forAudience(a).map(_.toRight(s"audience $a is not a known domain"))
+    target match {
+      case Ior.Left(r)    => byResource(r)
+      case Ior.Right(a)   => byAudience(a)
+      case Ior.Both(r, a) =>
+        (byResource(r), byAudience(a)).mapN { (fromResource, fromAudience) =>
+          (fromResource, fromAudience).tupled.flatMap { case (d, other) =>
+            Either.cond(d.id == other.id, d, "resource and audience name different domains")
+          }
+        }
     }
   }
+
+  /** Target errors point to the page that lists this AS's target domains, if the config names one. */
+  private def withErrorUri(e: OAuthError): OAuthError =
+    if (e.error == OAuthErrorCode.InvalidTarget) e.copy(uri = config.errorUri) else e
 
   private def requesterOf(
       client: Option[AuthenticatedClient],

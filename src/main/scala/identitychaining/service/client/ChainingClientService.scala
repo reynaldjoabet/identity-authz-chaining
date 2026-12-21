@@ -1,6 +1,6 @@
 package identitychaining.service.client
 
-import cats.data.EitherT
+import cats.data.{EitherT, Ior}
 import cats.effect.{Async, Resource}
 import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
@@ -46,7 +46,7 @@ final class ChainingClientService[F[_]: Async](config: ChainingClientConfig, cli
     val flow: Result[AccessTokenResponse] = for {
       domainB <- authorizationServerFor(resource)
       target  <- EitherT.fromEither[F](resourceUri(domainB.issuer))
-      grant   <- EitherT(exchange(subjectToken, config.subjectTokenType, Some(target), None, scope))
+      grant   <- EitherT(exchange(subjectToken, config.subjectTokenType, Ior.left(target), scope))
       api     <- EitherT.fromEither[F](resourceUri(resource))
       token   <- EitherT(requestAccessToken(domainB, grant.jwtAuthorizationGrant, scope, Some(api)))
     } yield token
@@ -55,24 +55,19 @@ final class ChainingClientService[F[_]: Async](config: ChainingClientConfig, cli
 
   /** Step 2 of RFC 10092 section 2.1: exchange the `subject_token` at domain A's AS for a JWT grant for B.
     *
-    * @param resource
-    *   B's AS by URI; at least one of `resource` and `audience` is needed (section 2.3.1)
-    * @param audience
-    *   B's AS by a name A's AS knows
+    * @param target
+    *   B's AS, as `resource` (by URI), `audience` (by a name A's AS knows) or both (section 2.3.1), e.g.
+    *   `Ior.left(resource)`
     */
   def exchange(
       subjectToken: SubjectToken,
       subjectTokenType: TokenTypeId,
-      resource: Option[ResourceUri],
-      audience: Option[Audience],
+      target: Ior[ResourceUri, Audience],
       scope: Option[Set[Scope]] = None
-  ): F[Either[ChainingClientError, TokenExchangeResponse]] =
-    if (resource.isEmpty && audience.isEmpty)
-      NotConfigured("resource or audience is required").asLeft[TokenExchangeResponse].pure[F]
-    else {
-      val request = TokenExchangeRequest(subjectToken, subjectTokenType, resource, audience, scope)
-      post[TokenExchangeResponse](config.domainA, config.domainACredentials, request.toForm)
-    }
+  ): F[Either[ChainingClientError, TokenExchangeResponse]] = {
+    val request = TokenExchangeRequest(subjectToken, subjectTokenType, target, scope)
+    post[TokenExchangeResponse](config.domainA, config.domainACredentials, request.toForm)
+  }
 
   /** Step 5 of RFC 10092 section 2.1: the access token request (RFC 7523 section 2.1) that presents the JWT
     * authorization grant to domain B's AS (section 2.4.1), authenticating with the credentials `domainBCredentials`

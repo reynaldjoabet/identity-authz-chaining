@@ -13,7 +13,7 @@ import identitychaining.model.jwt.ExpectedJwtType
 import identitychaining.model.keys.KeySource
 import identitychaining.model.oauth.{BasicCredentials, ClientAuthMethod, OAuthError, TokenRequestForm}
 import identitychaining.repository.ClientRepository
-import identitychaining.service.jwt.{JoseService, ReplayProtectionService}
+import identitychaining.service.jwt.{JwtService, ReplayProtectionService}
 import identitychaining.service.keys.KeyResolutionService
 
 /** Authenticates the clients in `repository` with a client secret or `private_key_jwt`, of the methods the config
@@ -128,7 +128,7 @@ final class RegisteredClientAuthenticationService[F[_]: Sync](
         OAuthError.invalidRequest(s"unsupported client_assertion_type $kind")
       )
       raw        <- EitherT.fromEither[F](form.required("client_assertion"))
-      (jwt, c)   <- EitherT.fromEither[F](JoseService.parse(raw, config.maxAssertionBytes).leftMap(_ => failed))
+      (jwt, c)   <- EitherT.fromEither[F](JwtService.parse(raw, config.maxAssertionBytes).leftMap(_ => failed))
       registered <- clientOf(c, formId, failed)
       source     <- EitherT.fromEither[F](registered.credential match {
         case RegisteredCredential.PrivateKeyJwt(source) => Right(source)
@@ -167,34 +167,33 @@ final class RegisteredClientAuthenticationService[F[_]: Sync](
   private def verify(jwt: SignedJWT, source: KeySource, failed: OAuthError): Result[Unit] = {
     def unavailable(e: String) = OAuthError.keysUnavailable(s"keys of the client unavailable: $e", config.retryAfter)
     EitherT(keys.keysFor(source)).leftMap(unavailable).flatMap { set =>
-      JoseService.verify(jwt, set) match {
+      JwtService.verify(jwt, set) match {
         case Some(ok) => EitherT.cond[F](ok, (), failed)
         case None     =>
           EitherT(keys.refresh(source)).leftMap(unavailable).flatMap { fresh =>
-            EitherT.cond[F](JoseService.verify(jwt, fresh).contains(true), (), failed)
+            EitherT.cond[F](JwtService.verify(jwt, fresh).contains(true), (), failed)
           }
       }
     }
   }
 
-  private def checkClaims(c: JWTClaimsSet, now: Instant, failed: OAuthError): Either[OAuthError, (JwtId, Instant)] = {
-    val skew = config.clockSkew.toMillis
+  private def checkClaims(c: JWTClaimsSet, now: Instant, failed: OAuthError): Either[OAuthError, (JwtId, Instant)] =
     for {
-      _ <- JoseService.audiences(c) match {
+      _ <- JwtService.audiences(c) match {
         case aud :: Nil if aud == config.issuer                                              => Right(())
         case aud :: Nil if config.acceptTokenEndpointAudience && aud == config.tokenEndpoint => Right(())
         case _                                                                               => Left(failed)
       }
-      exp <- Option(c.getExpirationTime).map(_.toInstant).toRight(failed)
-      _   <- Either.cond(now.isBefore(exp.plusMillis(skew)), (), failed)
-      iat = Option(c.getIssueTime).map(_.toInstant)
-      _ <- Either.cond(iat.forall(!_.isAfter(now.plusMillis(skew))), (), failed)
+      times <- JwtService.checkTimes(c, now, config.clockSkew).leftMap(_ => failed)
+      exp = times.expiresAt
       // Without iat, the lifetime is counted from now.
-      _   <- Either.cond(!exp.isAfter(iat.getOrElse(now).plusMillis(config.maxAssertionLifetime.toMillis)), (), failed)
-      _   <- Either.cond(Option(c.getNotBeforeTime).forall(!_.toInstant.isAfter(now.plusMillis(skew))), (), failed)
+      _ <- Either.cond(
+        !exp.isAfter(times.issuedAt.getOrElse(now).plusMillis(config.maxAssertionLifetime.toMillis)),
+        (),
+        failed
+      )
       jti <- JwtId.either(Option(c.getJWTID).getOrElse("")).leftMap(_ => failed)
     } yield (jti, exp)
-  }
 
   /** RFC 10070 gives client assertions the type `client-authentication+jwt`; older clients send none or `JWT`. */
   private object ClientAssertionType {

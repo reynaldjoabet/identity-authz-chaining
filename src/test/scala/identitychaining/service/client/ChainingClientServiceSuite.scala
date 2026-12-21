@@ -1,5 +1,6 @@
 package identitychaining.service.client
 
+import cats.data.Ior
 import cats.effect.IO
 import org.http4s.client.Client
 import org.http4s.{HttpApp, MediaType, Response, Status}
@@ -63,7 +64,7 @@ class ChainingClientServiceSuite extends CatsEffectSuite {
       c       <- client()
       issuers <- c.discovery.authorizationServers(InMemoryNetwork.api)
       found   <- c.discovery.authorizationServer(bIssuer)
-      grant   <- c.exchange(accessToken(), TokenTypeId.AccessToken, Some(bAsResource), None)
+      grant   <- c.exchange(accessToken(), TokenTypeId.AccessToken, Ior.left(bAsResource))
       token   <- grant.fold(
         e => fail(e.toString),
         g => c.requestAccessToken(asB, g.jwtAuthorizationGrant, resource = Some(bApi))
@@ -90,7 +91,7 @@ class ChainingClientServiceSuite extends CatsEffectSuite {
   test("an OAuth error comes back as one") {
     val wrong = ClientCredentials.SecretBasic(clientId, valid(ClientSecret.either("wrong")))
     client(config.copy(domainACredentials = wrong))
-      .flatMap(_.exchange(accessToken(), TokenTypeId.AccessToken, Some(bAsResource), None))
+      .flatMap(_.exchange(accessToken(), TokenTypeId.AccessToken, Ior.left(bAsResource)))
       .map { res =>
         assertEquals(
           res.left.toOption.collect { case ChainingClientError.OAuth(e) => (e.status, e.error: String) },

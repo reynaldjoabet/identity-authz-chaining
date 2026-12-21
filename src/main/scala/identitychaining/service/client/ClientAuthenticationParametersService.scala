@@ -13,6 +13,7 @@ import org.http4s.{AuthScheme, Credentials}
 import identitychaining.model.*
 import identitychaining.model.client.{ClientCredentials, RemoteAuthorizationServer}
 import identitychaining.model.oauth.ClientAuthMethod
+import identitychaining.service.jwt.JwtService
 
 /** What a token request carries to authenticate the client: form parameters, an `Authorization` header, or neither. */
 private[client] final class ClientAuthenticationParametersService[F[_]: Sync](assertionLifetime: PositiveDuration) {
@@ -41,7 +42,7 @@ private[client] final class ClientAuthenticationParametersService[F[_]: Sync](as
             .expirationTime(Date.from(now.plusMillis(assertionLifetime.toMillis)))
             .jwtID(UUID.randomUUID().toString)
             .build()
-          val assertion = key.sign(new JOSEObjectType("client-authentication+jwt"), claims)
+          val assertion = JwtService.sign(key, new JOSEObjectType("client-authentication+jwt"), claims)
           (
             List(
               "client_assertion_type" -> ClientAuthMethod.JwtClientAssertionType,

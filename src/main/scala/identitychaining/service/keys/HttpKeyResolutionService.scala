@@ -13,7 +13,8 @@ import org.http4s.client.Client
 import identitychaining.http.client.getJson
 import identitychaining.model.*
 import identitychaining.model.keys.{KeySource, RemoteKeys}
-import identitychaining.model.metadata.{IssuerMetadata, WellKnown}
+import identitychaining.model.metadata.IssuerMetadata
+import identitychaining.service.metadata.WellKnownService
 
 private final class HttpKeyResolutionService[F[_]: Async](
     logger: StructuredLogger[F],
@@ -122,10 +123,10 @@ private final class HttpKeyResolutionService[F[_]: Async](
       case RemoteKeys.JwksUrl(url)         => fetchJwks(location, url)
       case RemoteKeys.FromMetadata(issuer) =>
         client
-          .getJson(WellKnown.authorizationServer(issuer), maxBodyBytes, fetchTimeout)
+          .getJson(WellKnownService.authorizationServer(issuer), maxBodyBytes, fetchTimeout)
           .flatMap {
             case Right(body) => body.asRight[String].pure[F]
-            case Left(_)     => client.getJson(WellKnown.openIdConfiguration(issuer), maxBodyBytes, fetchTimeout)
+            case Left(_)     => client.getJson(WellKnownService.openIdConfiguration(issuer), maxBodyBytes, fetchTimeout)
           }
           .flatMap {
             case Left(e)     => e.asLeft[VerificationKeys].pure[F]
