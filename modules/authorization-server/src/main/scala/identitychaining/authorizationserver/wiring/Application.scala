@@ -1,0 +1,138 @@
+package identitychaining.authorizationserver.wiring
+
+import cats.effect.{Async, Resource}
+import cats.syntax.all.*
+import com.nimbusds.jose.jwk.JWKSet
+import fs2.io.net.Network
+import org.http4s.HttpRoutes
+import org.http4s.server.Server
+import org.typelevel.log4cats.LoggerFactory
+
+import identitychaining.authorizationserver.config.{AppConfig, InvalidConfiguration, ServerSettings}
+import identitychaining.clientauth.config.ClientAuthenticationConfig
+import identitychaining.clientauth.persistence.InMemoryClientRepository
+import identitychaining.clientauth.service.{ClientAuthenticationService, RegisteredClientAuthenticationService}
+import identitychaining.core.domain.*
+import identitychaining.core.domain.keys.KeySource
+import identitychaining.core.inmemory.InMemoryReplayProtectionService
+import identitychaining.core.service.MetadataService
+import identitychaining.core.service.ports.{GrantTypeService, KeyResolutionService, ReplayProtectionService}
+import identitychaining.http.client.HttpKeyResolutionService
+import identitychaining.http.server.{AuthorizationServerRoutes, HealthRoutes}
+import identitychaining.jwtgrant.config.JwtAuthorizationGrantConfig
+import identitychaining.jwtgrant.domain.TrustedDomain
+import identitychaining.jwtgrant.persistence.InMemoryTrustedDomainRepository
+import identitychaining.jwtgrant.service.{
+  AccessTokenService,
+  AuthorizationPolicyService,
+  JwtAccessTokenIssuanceService,
+  JwtAuthorizationGrantValidationService,
+  SubjectTranscriptionService
+}
+import identitychaining.tokenexchange.config.TokenExchangeConfig
+import identitychaining.tokenexchange.domain.TargetDomain
+import identitychaining.tokenexchange.persistence.InMemoryTargetDomainRepository
+import identitychaining.tokenexchange.service.{
+  ClaimsTranscriptionService,
+  JwtAuthorizationGrantIssuanceService,
+  SelfIssuedAccessTokenValidationService,
+  TokenExchangeService
+}
+
+/** Wires the authorization server: the only place that picks adapters for the ports.
+  *
+  *   - clients and other domains: in memory, from the registrations file
+  *   - keys of clients (`private_key_jwt`) and of trusted domains: from the file, or fetched over HTTPS
+  *   - replay protection of client assertions and grants: in memory, so one instance; see `modules/redis/README.md`
+  *   - token exchange (if there are target domains): subject tokens are access tokens this AS issued itself, checked
+  *     with its own signing key
+  *   - JWT grant (if there are trusted domains): subjects namespaced by domain, the default domain limits on scopes and
+  *     resources
+  */
+object Application {
+
+  def server[F[_]: Async: Network: LoggerFactory](config: AppConfig): Resource[F, Server] =
+    for {
+      keys   <- HttpKeyResolutionService.ember[F]
+      replay <- Resource.eval(InMemoryReplayProtectionService.make[F])
+      routes <- Resource.eval(Async[F].fromEither(routes[F](config, keys, replay).leftMap(InvalidConfiguration(_))))
+      server <- HttpServer.ember[F](config.server.host, config.server.port, routes <+> HealthRoutes[F])
+    } yield server
+
+  /** The token endpoint for the grants the registrations turn on, the metadata and the JWK Set, or why the
+    * configuration cannot be used.
+    */
+  def routes[F[_]: Async](
+      config: AppConfig,
+      keys: KeyResolutionService[F],
+      replay: ReplayProtectionService[F]
+  ): Either[String, HttpRoutes[F]] = {
+    val s         = config.server
+    val r         = config.registrations
+    val publicSet = new JWKSet(s.signingKey.publicJwk)
+    for {
+      clientRepository <- InMemoryClientRepository[F](r.clients)
+      clients = new RegisteredClientAuthenticationService[F](
+        ClientAuthenticationConfig(s.issuer, s.tokenEndpoint),
+        clientRepository,
+        keys,
+        replay
+      )
+      exchange <- r.targetDomains.toNel.traverse(ds => tokenExchange[F](s, ds.toList, clients, keys, publicSet))
+      grant    <- r.trustedDomains.toNel.traverse(ds => jwtGrant[F](s, ds.toList, clients, keys, replay))
+      handlers = exchange.toList ++ grant.toList
+      _ <- Either.cond(
+        handlers.nonEmpty,
+        (),
+        "no grant to serve: list target_domains (token exchange), trusted_domains (JWT grant) or both"
+      )
+      metadata = MetadataService.authorizationServerMetadata(
+        s.issuer,
+        s.tokenEndpoint,
+        handlers.map(_.grantType),
+        clients.methods,
+        Some(s.jwksUri)
+      )
+      routes <- AuthorizationServerRoutes[F](handlers, metadata, Some(publicSet))
+    } yield routes
+  }
+
+  private def tokenExchange[F[_]: Async](
+      s: ServerSettings,
+      targets: List[TargetDomain],
+      clients: ClientAuthenticationService[F],
+      keys: KeyResolutionService[F],
+      publicSet: JWKSet
+  ): Either[String, GrantTypeService[F]] =
+    for {
+      repository <- InMemoryTargetDomainRepository[F](targets)
+      ownKeys    <- VerificationKeys.either(publicSet)
+      config = TokenExchangeConfig(s.issuer, s.tokenEndpoint)
+    } yield new TokenExchangeService[F](
+      config,
+      clients,
+      repository,
+      new SelfIssuedAccessTokenValidationService[F](s.issuer, KeySource.Static(ownKeys), keys),
+      ClaimsTranscriptionService.forwardConfigured[F],
+      new JwtAuthorizationGrantIssuanceService[F](config, s.signingKey)
+    )
+
+  private def jwtGrant[F[_]: Async](
+      s: ServerSettings,
+      trusted: List[TrustedDomain],
+      clients: ClientAuthenticationService[F],
+      keys: KeyResolutionService[F],
+      replay: ReplayProtectionService[F]
+  ): Either[String, GrantTypeService[F]] =
+    InMemoryTrustedDomainRepository[F](trusted).map { repository =>
+      val config = JwtAuthorizationGrantConfig(s.issuer, s.tokenEndpoint)
+      new AccessTokenService[F](
+        config,
+        clients,
+        new JwtAuthorizationGrantValidationService[F](config, repository, keys, replay),
+        SubjectTranscriptionService.namespaced[F],
+        AuthorizationPolicyService.domainLimits[F],
+        new JwtAccessTokenIssuanceService[F](config, s.signingKey)
+      )
+    }
+}

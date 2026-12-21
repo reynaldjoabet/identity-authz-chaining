@@ -1,0 +1,23 @@
+{
+  "clients": [
+    {
+      "client_id": "client-a",
+      "secret_sha256": "94be06f9dadba1058fbf6ce15a41f18489f00691d7158999ebf2f98d0f3ae407"
+    }
+  ],
+  "target_domains": [
+    {
+      "id": "b",
+      "issuer": "https://as.b.example",
+      "resources": [
+        "https://as.b.example"
+      ],
+      "audiences": [
+        "b.example"
+      ],
+      "forward_claims": [
+        "email"
+      ]
+    }
+  ]
+}

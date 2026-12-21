@@ -1,0 +1,30 @@
+# One authorization server image, run twice: as domain A's AS and as domain B's. Each gets its own settings and
+# registrations; which grants it serves follows from its registrations file. For local development and demos.
+#
+#   sbt --client authorizationServer/Docker/publishLocal
+#   docker compose up
+#
+# A answers on http://localhost:8081, B on http://localhost:8082. Their issuers are https://as.a.example and
+# https://as.b.example: in production TLS is ended in front of the servers, which listen on plain HTTP. B trusts A with
+# A's public key from its registrations file, so it fetches nothing. See deploy/local/README.md.
+x-authorization-server: &authorization-server
+  image: authorization-server:latest
+  read_only: true
+  restart: unless-stopped
+
+services:
+  domain-a:
+    <<: *authorization-server
+    ports:
+      - "8081:8080"
+    env_file: deploy/local/domain-a/app.env
+    volumes:
+      - ./deploy/local/domain-a/registrations.json:/config/registrations.json:ro
+
+  domain-b:
+    <<: *authorization-server
+    ports:
+      - "8082:8080"
+    env_file: deploy/local/domain-b/app.env
+    volumes:
+      - ./deploy/local/domain-b/registrations.json:/config/registrations.json:ro

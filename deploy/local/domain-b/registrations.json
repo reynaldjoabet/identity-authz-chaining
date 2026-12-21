@@ -1,0 +1,31 @@
+{
+  "clients": [
+    {
+      "client_id": "client-a",
+      "secret_sha256": "94be06f9dadba1058fbf6ce15a41f18489f00691d7158999ebf2f98d0f3ae407"
+    }
+  ],
+  "trusted_domains": [
+    {
+      "id": "a",
+      "issuer": "https://as.a.example",
+      "keys": {
+        "jwks": {
+          "keys": [
+            {
+              "kty": "EC",
+              "use": "sig",
+              "crv": "P-256",
+              "kid": "dev-a-1",
+              "x": "NGuB1sehkgy8wPNmgD9CE3yGxPAL5pkx-5yQBmRtdwI",
+              "y": "ZFLHVxTIlEgr_GwSNnYpbAwh97eTzdqZ_c57fQ_XG1g"
+            }
+          ]
+        }
+      },
+      "copy_claims": [
+        "email"
+      ]
+    }
+  ]
+}

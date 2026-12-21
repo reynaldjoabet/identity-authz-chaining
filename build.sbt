@@ -26,94 +26,127 @@ ThisBuild / scalacOptions := Seq(
 // Setting it also keeps the paths right if the compiler ever runs from another folder.
 ThisBuild / semanticdbOptions ++= Seq("-sourceroot", (ThisBuild / baseDirectory).value.getAbsolutePath)
 
-// Modules, one per role, so that each user depends only on what it runs. Dependencies point one way:
-//   client                                 -> core
-//   authorization-server-a, -b -> server   -> core
-// Each module's tests may use the test kits of the modules it depends on ("test->test").
+// Modules. Business code depends on no I/O library; each technology is its own adapter module; only the app knows
+// about everything (docs/adr/0012-modules-by-technology.md):
+//
+//   authorization-server (app) -> token-exchange, jwt-grant -> client-authentication -> core
+//   authorization-server (app) -> http                                                -> core
+//   chaining-client                                         -> http                   -> core
+//
+// Inside a module: domain <- service (with service.ports) <- adapters. Each module's tests may use the test kits of
+// the modules it depends on ("test->test").
 
 lazy val testDependencies = Seq(munit % Test, munitCatsEffect % Test)
 
 // JSON codecs are derived while compiling, so the macros are not a run-time dependency of any module.
 lazy val jsonMacros = jsoniterMacros % "compile-internal"
 
-/** The protocol every role shares: value types, OAuth vocabulary, the token requests and responses, metadata
-  * documents, JWT handling and outgoing HTTP.
+/** The shared domain and the pure services every role uses: value types, OAuth vocabulary, the token requests and
+  * responses, metadata documents, JWT signing and checks, the ports, and the in-memory adapters. No I/O library.
   */
 lazy val core = project
   .in(file("modules/core"))
   .settings(
     name := "identity-authz-chaining-core",
+    libraryDependencies ++= Seq(catsEffect, jsoniterCore, jsonMacros, iron, nimbusJoseJwt) ++ testDependencies
+  )
+
+/** Client authentication at a token endpoint (RFC 6749 section 2.3, RFC 7523, RFC 10070). */
+lazy val clientAuthentication = project
+  .in(file("modules/client-authentication"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    name := "identity-authz-chaining-client-authentication",
+    libraryDependencies ++= Seq(jsonMacros) ++ testDependencies
+  )
+
+/** Domain A's side: the token exchange that issues the JWT authorization grant (RFC 10092 section 2.3). */
+lazy val tokenExchange = project
+  .in(file("modules/token-exchange"))
+  .dependsOn(clientAuthentication % "compile->compile;test->test")
+  .settings(
+    name := "identity-authz-chaining-token-exchange",
+    libraryDependencies ++= Seq(jsonMacros) ++ testDependencies
+  )
+
+/** Domain B's side: the access token request with the JWT authorization grant (RFC 10092 section 2.4). */
+lazy val jwtGrant = project
+  .in(file("modules/jwt-grant"))
+  .dependsOn(clientAuthentication % "compile->compile;test->test")
+  .settings(
+    name := "identity-authz-chaining-jwt-grant",
+    libraryDependencies ++= Seq(jsonMacros) ++ testDependencies
+  )
+
+/** HTTP adapters, no server engine: outgoing calls and key fetching (`http.client`), and the token endpoint, metadata,
+  * JWK Set and health routes (`http.server`). The app picks the engine that serves the routes.
+  */
+lazy val http = project
+  .in(file("modules/http"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    name := "identity-authz-chaining-http",
     libraryDependencies ++= Seq(
-      catsEffect,
       http4sClient,
       http4sEmberClient,
-      jsoniterCore,
+      http4sDsl,
+      log4catsCore,
       jsonMacros,
-      iron,
-      nimbusJoseJwt
+      log4catsTesting % Test
     ) ++ testDependencies
   )
 
-/** What both authorization servers need: client authentication, key resolution, replay protection, metadata and the
-  * http4s routes.
-  */
-lazy val server = project
-  .in(file("modules/server"))
-  .dependsOn(core % "compile->compile;test->test")
-  .settings(
-    name := "identity-authz-chaining-server",
-    libraryDependencies ++= Seq(http4sDsl, log4catsCore, jsonMacros, log4catsTesting % Test) ++ testDependencies
-  )
-
-/** Domain A's authorization server: the token exchange that issues the JWT authorization grant (RFC 10092 section
-  * 2.3).
-  */
-lazy val authorizationServerA = project
-  .in(file("modules/authorization-server-a"))
-  .dependsOn(server % "compile->compile;test->test")
-  .settings(
-    name := "identity-authz-chaining-authorization-server-a",
-    libraryDependencies ++= Seq(jsonMacros) ++ testDependencies
-  )
-
-/** Domain B's authorization server: the access token request with the JWT authorization grant (RFC 10092 section
-  * 2.4).
-  */
-lazy val authorizationServerB = project
-  .in(file("modules/authorization-server-b"))
-  .dependsOn(server % "compile->compile;test->test")
-  .settings(
-    name := "identity-authz-chaining-authorization-server-b",
-    libraryDependencies ++= Seq(jsonMacros) ++ testDependencies
-  )
-
 /** The client in domain A that chains to domain B (RFC 10092 section 2.1). */
-lazy val client = project
-  .in(file("modules/client"))
-  .dependsOn(core % "compile->compile;test->test")
+lazy val chainingClient = project
+  .in(file("modules/chaining-client"))
+  .dependsOn(http % "compile->compile;test->test")
   .settings(
-    name := "identity-authz-chaining-client",
-    libraryDependencies ++= Seq(http4sClient, jsonMacros) ++ testDependencies
+    name := "identity-authz-chaining-chaining-client",
+    libraryDependencies ++= Seq(jsonMacros) ++ testDependencies
   )
 
-/** End-to-end tests: the client chaining through both authorization servers over an in-memory network. Not published.
+/** The runnable authorization server: configuration, wiring, the Ember server and Main. It serves the token exchange,
+  * the JWT grant or both, as its registrations file says. `sbt authorizationServer/Docker/publishLocal` builds its
+  * image (see docker-compose.yml).
   */
-lazy val tests = project
-  .in(file("tests"))
+lazy val authorizationServer = project
+  .in(file("modules/authorization-server"))
+  .enablePlugins(JavaAppPackaging, DockerPlugin)
   .dependsOn(
-    client               % "compile->compile;test->test",
-    authorizationServerA % "compile->compile;test->test",
-    authorizationServerB % "compile->compile;test->test"
+    tokenExchange % "compile->compile;test->test",
+    jwtGrant      % "compile->compile;test->test",
+    http          % "compile->compile;test->test"
   )
   .settings(
-    name           := "identity-authz-chaining-tests",
+    name           := "authorization-server",
+    publish / skip := true,
+    run / fork     := true,
+    libraryDependencies ++= Seq(http4sEmberServer, ciris, log4catsSlf4j, logback % Runtime, jsonMacros) ++
+      testDependencies,
+    dockerBaseImage    := "eclipse-temurin:21-jre-noble",
+    dockerExposedPorts := Seq(8080),
+    dockerUpdateLatest := true,
+    // Containers get a share of the host's memory, not all of it.
+    Universal / javaOptions ++= Seq("-J-XX:MaxRAMPercentage=75", "-J-XX:+ExitOnOutOfMemoryError")
+  )
+
+/** End-to-end tests: the client chaining through both authorization servers over an in-memory network. */
+lazy val it = project
+  .in(file("it"))
+  .dependsOn(
+    chainingClient % "compile->compile;test->test",
+    tokenExchange  % "compile->compile;test->test",
+    jwtGrant       % "compile->compile;test->test"
+  )
+  .settings(
+    name           := "identity-authz-chaining-it",
     publish / skip := true,
     libraryDependencies ++= Seq(log4catsTesting % Test) ++ testDependencies
   )
 
 lazy val root = project
   .in(file("."))
-  .aggregate(core, server, authorizationServerA, authorizationServerB, client, tests)
+  .aggregate(core, clientAuthentication, tokenExchange, jwtGrant, http, chainingClient, authorizationServer, it)
   .settings(
     name           := "identity-authz-chaining",
     publish / skip := true

@@ -10,6 +10,8 @@ object Dependencies {
     val nimbusJoseJwt   = "10.11"
     val iron            = "3.4.1"
     val log4cats        = "2.8.0"
+    val ciris           = "3.15.2"
+    val logback         = "1.5.32"
   }
 
   lazy val munit           = "org.scalameta" %% "munit" % Version.munit
@@ -24,6 +26,12 @@ object Dependencies {
   // endpoints. Callers can pass any http4s Client instead.
   lazy val http4sEmberClient = "org.http4s" %% "http4s-ember-client" % Version.http4s
 
+  // The HTTP server the authorization server apps run on.
+  lazy val http4sEmberServer = "org.http4s" %% "http4s-ember-server" % Version.http4s
+
+  // Configuration from environment variables and files, checked when the app starts.
+  lazy val ciris = "is.cir" %% "ciris" % Version.ciris
+
   // JSON. The macros write the codecs while compiling, so they are not needed at run time.
   private def jsoniter(a: String) =
     "com.github.plokhotnyuk.jsoniter-scala" %% s"jsoniter-scala-$a" % Version.jsoniter
@@ -34,8 +42,10 @@ object Dependencies {
   // Refined types for the domain model.
   lazy val iron = "io.github.iltotore" %% "iron" % Version.iron
 
-  // Logging: the API only. Applications choose the backend, e.g. log4cats-slf4j with Logback.
-  lazy val log4catsCore    = "org.typelevel" %% "log4cats-core" % Version.log4cats
+  // Logging: the modules use the API only; the apps add the SLF4J bridge and Logback.
+  lazy val log4catsCore    = "org.typelevel" %% "log4cats-core"   % Version.log4cats
+  lazy val log4catsSlf4j   = "org.typelevel" %% "log4cats-slf4j"  % Version.log4cats
+  lazy val logback         = "ch.qos.logback" % "logback-classic" % Version.logback
   lazy val log4catsTesting =
     "org.typelevel" %% "log4cats-testing" % Version.log4cats
 

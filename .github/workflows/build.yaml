@@ -131,7 +131,7 @@ jobs:
       # Compiled code comes from the build cache, but `testFull` always runs every test;
       # plain `test` would skip suites that already passed with the same inputs.
       - name: Compile and test
-        run: sbt -v "Test/compile; testFull"
+        run: sbt -v "Test/compile; testFull; authorizationServer/Docker/stage"
 
       # Pull requests can read main's entries, so only main needs to save them.
       - name: Save build cache

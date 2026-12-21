@@ -7,9 +7,9 @@ import com.nimbusds.jose.{JOSEObjectType, JWSAlgorithm, JWSHeader}
 import com.nimbusds.jwt.{JWTClaimsSet, SignedJWT}
 import munit.Assertions.*
 
-import identitychaining.model.*
-import identitychaining.model.jwt.SigningKey
-import identitychaining.model.oauth.BasicCredentials
+import identitychaining.core.domain.*
+import identitychaining.core.domain.jwt.SigningKey
+import identitychaining.core.domain.oauth.BasicCredentials
 
 /** The RFC's running example: a user of domain A (`johndoe@a.example`) whose client calls an API in domain B. The hosts
   * and the key id are the RFC's.
