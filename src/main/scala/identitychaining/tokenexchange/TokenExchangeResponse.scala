@@ -1,7 +1,7 @@
 package identitychaining.tokenexchange
 
-import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.*
+import com.github.plokhotnyuk.jsoniter_scala.macros.*
 
 import identitychaining.model.*
 import identitychaining.oauth.AccessTokenType
@@ -24,32 +24,26 @@ object TokenExchangeResponse {
   /** Written by A's token endpoint, read by the client. Read: `issued_token_type` must be JWT, since nothing else is a
     * JWT authorization grant; `token_type` is not checked; unknown fields are skipped and `null` counts as absent.
     */
-  given codec: JsonValueCodec[TokenExchangeResponse] = jsonObjectCodec[TokenExchangeResponse] { (x, out) =>
-    out.writeMember("access_token", x.jwtAuthorizationGrant.value)
-    out.writeMember("issued_token_type", TokenTypeId.Jwt)
-    out.writeMember("token_type", AccessTokenType.NotApplicable)
-    x.expiresIn.foreach(out.writeMember("expires_in", _))
-    x.scope.foreach(s => out.writeMember("scope", Scope.render(s)))
-  } { in =>
-    var accessToken     = Option.empty[String]
-    var issuedTokenType = Option.empty[String]
-    var expiresIn       = Option.empty[Long]
-    var scope           = Option.empty[String]
-    in.readMembers {
-      case "access_token"      => accessToken = in.optionalString()
-      case "issued_token_type" => issuedTokenType = in.optionalString()
-      case "expires_in"        => expiresIn = in.optionalLong()
-      case "scope"             => scope = in.optionalString()
-      case _                   => in.skip()
+  given codec: JsonValueCodec[TokenExchangeResponse] =
+    mappedCodec(Body.codec) { b =>
+      if (b.issuedTokenType != TokenTypeId.Jwt)
+        Left(s"issued_token_type is ${b.issuedTokenType}, not ${TokenTypeId.Jwt}")
+      else Right(TokenExchangeResponse(b.accessToken, b.expiresIn, b.scope))
+    } { x =>
+      Body(x.jwtAuthorizationGrant, TokenTypeId.Jwt, Some(AccessTokenType.NotApplicable), x.expiresIn, x.scope)
     }
-    if (!issuedTokenType.contains(TokenTypeId.Jwt))
-      in.decodeError(s"issued_token_type is ${issuedTokenType.getOrElse("missing")}, not ${TokenTypeId.Jwt}")
-    TokenExchangeResponse(
-      Assertion
-        .either(accessToken.getOrElse(in.decodeError("access_token is missing")))
-        .valueOr(e => in.decodeError(s"access_token: $e")),
-      expiresIn,
-      scope.traverse(Scope.parse).valueOr(e => in.decodeError(s"scope: $e"))
-    )
+
+  /** The JSON as it is: the fields in the order they are written. */
+  private final case class Body(
+      accessToken: Assertion,
+      issuedTokenType: String,
+      tokenType: Option[String],
+      expiresIn: Option[Long],
+      scope: Option[Set[Scope]]
+  )
+
+  private object Body {
+    val codec: JsonValueCodec[Body] =
+      JsonCodecMaker.make(CodecMakerConfig.withFieldNameMapper(JsonCodecMaker.enforce_snake_case))
   }
 }

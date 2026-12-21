@@ -1,7 +1,10 @@
 package identitychaining.oauth
 
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import io.github.iltotore.iron.*
 import io.github.iltotore.iron.constraint.all.*
+
+import identitychaining.model.stringCodec
 
 /** An access token type (RFC 6749 section 7.1): the `token_type` of a token response, which says how the token is used.
   * Not to be confused with a token type identifier ([[identitychaining.model.TokenTypeId]], RFC 8693 section 3).
@@ -24,6 +27,8 @@ object AccessTokenType extends RefinedSubtype[String, AccessTokenTypeConstraint]
 
   /** RFC 9449: a DPoP-bound token, sent as `Authorization: DPoP` with a DPoP proof. */
   val DPoP: AccessTokenType = AccessTokenType("DPoP")
+
+  private[identitychaining] given codec: JsonValueCodec[AccessTokenType] = stringCodec("token type")(either)(t => t)
 
   extension (t: AccessTokenType) {
 

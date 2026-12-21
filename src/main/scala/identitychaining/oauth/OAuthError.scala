@@ -1,10 +1,10 @@
 package identitychaining.oauth
 
-import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.*
+import com.github.plokhotnyuk.jsoniter_scala.macros.*
 import scala.concurrent.duration.FiniteDuration
 
-import identitychaining.model.{HttpsUrl, jsonObjectCodec, optionalString, readMembers, writeMember}
+import identitychaining.model.{HttpsUrl, mappedCodec}
 
 /** An OAuth error response from a token endpoint (RFC 6749 section 5.2). The token endpoint writes it and the client
   * reads it, both with [[OAuthError.codec]]; only `error`, `description` and `uri` are in the JSON body.
@@ -48,27 +48,17 @@ object OAuthError {
     * as absent, an `error_uri` that is not an https URL is dropped, and unknown fields are skipped. What is not in the
     * body keeps its default: the client sets `status`.
     */
-  given codec: JsonValueCodec[OAuthError] = jsonObjectCodec[OAuthError] { (x, out) =>
-    out.writeMember("error", x.error)
-    x.description.foreach(d => out.writeMember("error_description", allowedChars(d)))
-    x.uri.foreach(u => out.writeMember("error_uri", u))
-  } { in =>
-    var error       = Option.empty[String]
-    var description = Option.empty[String]
-    var uri         = Option.empty[String]
-    in.readMembers {
-      case "error"             => error = in.optionalString()
-      case "error_description" => description = in.optionalString()
-      case "error_uri"         => uri = in.optionalString()
-      case _                   => in.skip()
+  given codec: JsonValueCodec[OAuthError] =
+    mappedCodec(Body.codec)(b => Right(OAuthError(b.error, b.errorDescription, b.errorUri.flatMap(HttpsUrl.option)))) {
+      x => Body(x.error, x.description.map(allowedChars), x.uri.map(u => u))
     }
-    OAuthError(
-      OAuthErrorCode
-        .either(error.getOrElse(in.decodeError("error is missing")))
-        .valueOr(e => in.decodeError(s"error: $e")),
-      description,
-      uri.flatMap(u => HttpsUrl.either(u).toOption)
-    )
+
+  /** The JSON as it is. */
+  private final case class Body(error: OAuthErrorCode, errorDescription: Option[String], errorUri: Option[String])
+
+  private object Body {
+    val codec: JsonValueCodec[Body] =
+      JsonCodecMaker.make(CodecMakerConfig.withFieldNameMapper(JsonCodecMaker.enforce_snake_case))
   }
 
   /** RFC 6749 section 5.2: `error_description` MUST NOT include characters outside %x20-21 / %x23-5B / %x5D-7E. A

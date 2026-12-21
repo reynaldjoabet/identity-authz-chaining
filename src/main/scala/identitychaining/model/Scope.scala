@@ -1,5 +1,6 @@
 package identitychaining.model
 
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import io.github.iltotore.iron.*
 import io.github.iltotore.iron.constraint.all.*
 
@@ -26,4 +27,7 @@ object Scope extends RefinedSubtype[String, Match["[\\x21\\x23-\\x5B\\x5D-\\x7E]
 
   def render(scopes: Set[Scope]): String =
     scopes.toList.sorted[String].mkString(" ")
+
+  /** `scope` in a token response: one space-separated string, read with [[parse]]. */
+  private[identitychaining] given setCodec: JsonValueCodec[Set[Scope]] = stringCodec("scope")(parse)(render)
 }

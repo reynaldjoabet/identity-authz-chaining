@@ -1,5 +1,7 @@
 package identitychaining.model
 
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
+
 // Credentials (this, SubjectToken, IssuedToken, ClientSecret) are small final classes rather than refined types: a
 // refined String prints its value, and these must not end up in logs. `value` is the credential itself, for the one
 // place that sends or checks it.
@@ -20,4 +22,6 @@ object Assertion {
 
   def either(value: String): Either[String, Assertion] =
     Either.cond(CompactJws.matches(value), new Assertion(value), "Should be a signed JWT in compact form")
+
+  private[identitychaining] given codec: JsonValueCodec[Assertion] = stringCodec("JWT")(either)(_.value)
 }

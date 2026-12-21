@@ -39,11 +39,15 @@ class AccessTokenMessagesSuite extends FunSuite {
   }
 
   test("read: token_type is checked against RFC 6749 appendix A.13") {
-    assert(read("""{"access_token":"x.y.z","token_type":"not a type"}""").left.exists(_.contains("token_type")))
+    assert(
+      read("""{"access_token":"x.y.z","token_type":"not a type"}""").left.exists(
+        _.contains("token type: Should be a type name")
+      )
+    )
   }
 
   test("read: a response without access_token or token_type is refused") {
-    assert(read("""{"token_type":"Bearer"}""").left.exists(_.contains("access_token is missing")))
-    assert(read("""{"access_token":"x.y.z"}""").left.exists(_.contains("token_type is missing")))
+    assert(read("""{"token_type":"Bearer"}""").left.exists(_.contains("missing required field \"access_token\"")))
+    assert(read("""{"access_token":"x.y.z"}""").left.exists(_.contains("missing required field \"token_type\"")))
   }
 }

@@ -1,7 +1,10 @@
 package identitychaining.oauth
 
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import io.github.iltotore.iron.*
 import io.github.iltotore.iron.constraint.all.*
+
+import identitychaining.model.stringCodec
 
 /** An OAuth `error` code (RFC 6749 section 5.2), such as `invalid_grant`. The set is open: RFC 6749 section 8.5 lets
   * extensions register more, and another AS may send any of them, so the values below are the ones the token endpoints
@@ -24,6 +27,8 @@ object OAuthErrorCode extends RefinedSubtype[String, OAuthErrorCodeConstraint] {
 
   /** Defined in RFC 6749 section 4.1.2.1; used here when another party's keys cannot be fetched. */
   val TemporarilyUnavailable: OAuthErrorCode = OAuthErrorCode("temporarily_unavailable")
+
+  private[identitychaining] given codec: JsonValueCodec[OAuthErrorCode] = stringCodec("error code")(either)(c => c)
 }
 
 /** RFC 6749 section 5.2: `error = 1*NQSCHAR`, where `NQSCHAR = %x20-21 / %x23-5B / %x5D-7E`. */

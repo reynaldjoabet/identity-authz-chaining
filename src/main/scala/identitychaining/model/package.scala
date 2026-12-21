@@ -1,9 +1,10 @@
 package identitychaining.model
 
 import com.github.plokhotnyuk.jsoniter_scala.core.*
+import com.github.plokhotnyuk.jsoniter_scala.macros.*
 
-// JSON helpers for the hand-written jsoniter-scala codecs (the token responses and OAuthError) and for reading
-// untrusted JSON from other parties.
+// JSON helpers on top of jsoniter-scala. The JSON bodies are derived with JsonCodecMaker; jsoniter has no way to map a
+// codec, so the two functions below add that, for checking what is read from other parties.
 
 // The message may end up in an error or a log, so it must not contain a dump of the body.
 private val readerConfig = ReaderConfig.withAppendHexDumpToParseException(false)
@@ -13,67 +14,30 @@ private[identitychaining] def readJson[A: JsonValueCodec](json: Array[Byte]): Ei
   try Right(readFromArray[A](json, readerConfig))
   catch { case e: JsonReaderException => Left(e.getMessage) }
 
-/** A codec for a JSON object written and read by hand, for types whose JSON is not their fields one to one. */
-private[identitychaining] def jsonObjectCodec[A](encode: (A, JsonWriter) => Unit)(
-    decode: JsonReader => A
+/** A codec for `A` that writes and reads its JSON as a `W`: `from` checks what is read, and its `Left` fails the read.
+  */
+private[identitychaining] def mappedCodec[W, A](wire: JsonValueCodec[W])(from: W => Either[String, A])(
+    to: A => W
 ): JsonValueCodec[A] =
   new JsonValueCodec[A] {
-    // jsoniter's convention: the value for a JSON null. None of these objects is ever null.
+    // jsoniter's convention: the value for a JSON null, also the start value of a required field. Never returned.
     def nullValue: A = null.asInstanceOf[A]
 
-    def encodeValue(x: A, out: JsonWriter): Unit = {
-      out.writeObjectStart()
-      encode(x, out)
-      out.writeObjectEnd()
-    }
+    def encodeValue(x: A, out: JsonWriter): Unit = wire.encodeValue(to(x), out)
 
-    def decodeValue(in: JsonReader, default: A): A = {
-      if (!in.isNextToken('{')) in.decodeError("expected a JSON object")
-      decode(in)
-    }
+    def decodeValue(in: JsonReader, default: A): A =
+      from(wire.decodeValue(in, wire.nullValue)) match {
+        case Right(a) => a
+        case Left(e)  => in.decodeError(e)
+      }
   }
 
-extension (in: JsonReader) {
+private val stringJson: JsonValueCodec[String] = JsonCodecMaker.make
 
-  /** Reads the members of an object whose `{` was read: `member` gets each key and must read or skip its value. */
-  private[identitychaining] def readMembers(member: String => Unit): Unit =
-    if (!in.isNextToken('}')) {
-      in.rollbackToken()
-      while ({
-        member(in.readKeyAsString())
-        in.isNextToken(',')
-      }) ()
-      if (!in.isCurrentToken('}')) in.objectEndOrCommaError()
-    }
-
-  /** The string at the reader, or `None` for a JSON `null`. */
-  private[identitychaining] def optionalString(): Option[String] =
-    if (in.isNextToken('n')) in.readNullOrError(None, "expected a string or null")
-    else {
-      in.rollbackToken()
-      Some(in.readString(null))
-    }
-
-  /** The number at the reader, or `None` for a JSON `null`. */
-  private[identitychaining] def optionalLong(): Option[Long] =
-    if (in.isNextToken('n')) in.readNullOrError(None, "expected a number or null")
-    else {
-      in.rollbackToken()
-      Some(in.readLong())
-    }
-}
-
-extension (out: JsonWriter) {
-
-  /** Writes the member `"key": value`. The key must be ASCII that needs no escaping, as every key here is. */
-  private[identitychaining] def writeMember(key: String, value: String): Unit = {
-    out.writeNonEscapedAsciiKey(key)
-    out.writeVal(value)
-  }
-
-  /** Writes the member `"key": value`. The key must be ASCII that needs no escaping, as every key here is. */
-  private[identitychaining] def writeMember(key: String, value: Long): Unit = {
-    out.writeNonEscapedAsciiKey(key)
-    out.writeVal(value)
-  }
-}
+/** A codec for a type written as a JSON string, such as a refined type: `from` checks what is read, and its message is
+  * reported after `what`, since jsoniter's own message does not name the field.
+  */
+private[identitychaining] def stringCodec[A](what: String)(from: String => Either[String, A])(
+    to: A => String
+): JsonValueCodec[A] =
+  mappedCodec(stringJson)(from(_).left.map(e => s"$what: $e"))(to)

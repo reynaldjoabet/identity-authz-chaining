@@ -37,7 +37,7 @@ class OAuthErrorSuite extends FunSuite {
   }
 
   test("read: a missing or malformed error is refused") {
-    assert(read("""{"error_description":"x"}""").left.exists(_.contains("error is missing")))
-    assert(read("""{"error":"bad\"code"}""").left.exists(_.contains("1*NQSCHAR")))
+    assert(read("""{"error_description":"x"}""").left.exists(_.contains("missing required field \"error\"")))
+    assert(read("""{"error":"bad\"code"}""").left.exists(_.contains("error code: Should be 1*NQSCHAR")))
   }
 }
