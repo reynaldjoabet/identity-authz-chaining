@@ -10,7 +10,7 @@ import org.http4s.client.Client
 import org.typelevel.log4cats.LoggerFactory
 import scala.concurrent.duration.*
 
-import identitychaining.http.{EmberClients, HttpFetch}
+import identitychaining.http.emberClient
 import identitychaining.model.*
 
 /** Finds the verification keys a [[KeySource]] names. */
@@ -69,7 +69,9 @@ object KeyResolver {
       (cache, locks) =>
         new HttpKeyResolver[F](
           LoggerFactory[F].getLoggerFromName(LoggerName),
-          new HttpFetch[F](client, maxBodyBytes, fetchTimeout),
+          client,
+          maxBodyBytes,
+          fetchTimeout,
           cache,
           locks,
           ttl,
@@ -78,9 +80,10 @@ object KeyResolver {
         )
     }
 
-  /** [[http]] with an [[identitychaining.http.EmberClients.default]] client, closed when the resource is released. */
+  /** [[http]] with an Ember client (see [[identitychaining.http.emberClient]]), closed when the resource is released.
+    */
   def ember[F[_]: Async: Network: LoggerFactory]: Resource[F, KeyResolver[F]] =
-    EmberClients.default[F]().evalMap(client => http[F](client))
+    emberClient[F]().evalMap(client => http[F](client))
 
   private[identitychaining] val LoggerName = "identitychaining.keys.KeyResolver"
 

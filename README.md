@@ -46,7 +46,7 @@ and iron. Each file holds one type and its companion; a refined type's iron cons
 | http4s routes | `http.AuthorizationServerRoutes` | Token endpoint (dispatch by `grant_type`), metadata and JWK Set, at the URLs the metadata advertises |
 | Client | `client.ChainingClient`, `client.ChainingClientConfig` | Configured once with domain A's AS, its credentials and the credentials for each domain B; `chain` finds B's AS (static mapping, then RFC 9728), exchanges the token at A and presents the JWT authorization grant at B. `exchange` and `requestAccessToken` are the single steps |
 | Discovery | `client.Discovery` | RFC 9728 protected resource metadata and RFC 8414 AS metadata, giving a `RemoteAuthorizationServer` |
-| Outgoing HTTP | `http.EmberClients` | The http4s Ember client used by `ChainingClient.ember`, `Discovery.ember` and `KeyResolver.ember`: per-request timeout, connection pool, no redirects. All three also take any http4s `Client` |
+| Outgoing HTTP | `http` package (`http/package.scala`) | Every outgoing call goes through `boundedGet` and `boundedRequest`, under a size limit and a timeout; `http.emberClient` is the http4s Ember client used by `ChainingClient.ember`, `Discovery.ember` and `KeyResolver.ember`: per-request timeout, connection pool, no redirects. All three also take any http4s `Client` |
 
 ### Choices on what the RFC leaves open
 

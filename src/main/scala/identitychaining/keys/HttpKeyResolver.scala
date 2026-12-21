@@ -8,13 +8,17 @@ import java.time.Instant
 import org.typelevel.log4cats.StructuredLogger
 import scala.concurrent.duration.*
 
-import identitychaining.http.HttpFetch
+import org.http4s.client.Client
+
+import identitychaining.http.boundedGet
 import identitychaining.metadata.WellKnown
 import identitychaining.model.*
 
 private final class HttpKeyResolver[F[_]: Async](
     logger: StructuredLogger[F],
-    fetcher: HttpFetch[F],
+    client: Client[F],
+    maxBodyBytes: Int,
+    fetchTimeout: FiniteDuration,
     cache: Ref[F, Map[RemoteKeys, KeyResolver.Cached]],
     locks: Ref[F, Map[RemoteKeys, Mutex[F]]],
     ttl: FiniteDuration,
@@ -116,11 +120,11 @@ private final class HttpKeyResolver[F[_]: Async](
     location match {
       case RemoteKeys.JwksUrl(url)         => fetchJwks(location, url)
       case RemoteKeys.FromMetadata(issuer) =>
-        fetcher
-          .get(WellKnown.authorizationServer(issuer))
+        client
+          .boundedGet(WellKnown.authorizationServer(issuer), maxBodyBytes, fetchTimeout)
           .flatMap {
             case Right(body) => body.asRight[String].pure[F]
-            case Left(_)     => fetcher.get(WellKnown.openIdConfiguration(issuer))
+            case Left(_)     => client.boundedGet(WellKnown.openIdConfiguration(issuer), maxBodyBytes, fetchTimeout)
           }
           .flatMap {
             case Left(e)     => e.asLeft[VerificationKeys].pure[F]
@@ -142,7 +146,7 @@ private final class HttpKeyResolver[F[_]: Async](
     } yield url
 
   private def fetchJwks(location: RemoteKeys, url: HttpsUrl): F[Either[String, VerificationKeys]] =
-    fetcher.get(url).flatMap {
+    client.boundedGet(url, maxBodyBytes, fetchTimeout).flatMap {
       case Left(e)     => e.asLeft[VerificationKeys].pure[F]
       case Right(body) =>
         Either.catchNonFatal(JWKSet.parse(new String(body, "UTF-8"))) match {

@@ -8,7 +8,7 @@ import fs2.io.net.Network
 import org.http4s.client.Client
 import org.http4s.{Method, UrlForm}
 
-import identitychaining.http.{EmberClients, HttpFetch}
+import identitychaining.http.{boundedRequest, emberClient}
 import identitychaining.model.*
 import identitychaining.jwtgrant.{AccessTokenRequest, AccessTokenResponse}
 import identitychaining.oauth.{AccessTokenType, OAuthError}
@@ -25,7 +25,6 @@ final class ChainingClient[F[_]: Async](config: ChainingClientConfig, client: Cl
 
   private type Result[A] = EitherT[F, ChainingClientError, A]
 
-  private val http       = new HttpFetch[F](client, config.maxBodyBytes, config.timeout)
   private val clientAuth = new ClientAuthenticationParameters[F](config.assertionLifetime)
 
   /** How this client finds other ASes, with the same HTTP client and limits. */
@@ -128,17 +127,23 @@ final class ChainingClient[F[_]: Async](config: ChainingClientConfig, client: Cl
   ): F[Either[ChainingClientError, A]] =
     clientAuth.of(as, credentials).flatMap { case (extra, header) =>
       val form = UrlForm((params ++ extra)*)
-      http
-        .request(as.tokenEndpoint, Method.POST, r => header.fold(r)(h => r.putHeaders(h)).withEntity(form))
+      client
+        .boundedRequest(
+          as.tokenEndpoint,
+          Method.POST,
+          r => header.fold(r)(h => r.putHeaders(h)).withEntity(form),
+          config.maxBodyBytes,
+          config.timeout
+        )
         .map(_.leftMap(Transport(_)).flatMap { case (status, body) => read[A](status, body) })
     }
 
   /** The token endpoint's answer: successful (RFC 6749 section 5.1) or not (section 5.2). */
   private def read[A: JsonValueCodec](status: Int, body: Array[Byte]): Either[ChainingClientError, A] =
     if (status == 200)
-      Json.read[A](body).leftMap(e => InvalidResponse(s"token response: $e"))
+      readJson[A](body).leftMap(e => InvalidResponse(s"token response: $e"))
     else
-      Json.read[OAuthError](body) match {
+      readJson[OAuthError](body) match {
         case Right(e) => Left(ChainingClientError.OAuth(e.copy(status = status)))
         case Left(_)  => Left(InvalidResponse(s"token endpoint returned $status"))
       }
@@ -146,9 +151,8 @@ final class ChainingClient[F[_]: Async](config: ChainingClientConfig, client: Cl
 
 object ChainingClient {
 
-  /** On an [[identitychaining.http.EmberClients.default]] HTTP client with the config's timeout, closed when the
-    * resource is released.
+  /** On an [[identitychaining.http.emberClient]] with the config's timeout, closed when the resource is released.
     */
   def ember[F[_]: Async: Network](config: ChainingClientConfig): Resource[F, ChainingClient[F]] =
-    EmberClients.default[F](timeout = config.timeout).map(client => new ChainingClient[F](config, client))
+    emberClient[F](timeout = config.timeout).map(client => new ChainingClient[F](config, client))
 }
