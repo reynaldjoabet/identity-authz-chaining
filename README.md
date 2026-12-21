@@ -26,17 +26,40 @@ Neither domain hands its own tokens to the other, and each keeps control of who 
 - [docs/comparison-with-wag.md](docs/comparison-with-wag.md): how identity chaining relates to the
   Workload Authorization Grant (WAG), and how an agent acting for a user might use both.
 
-## Planned scope
+## What is implemented
 
-| Part | Role in the RFC |
+Package `identitychaining`, Scala 3, on cats-effect, http4s, nimbus-jose-jwt, jsoniter-scala and iron.
+
+| Part | Where | What it does |
+|---|---|---|
+| Token exchange endpoint | `exchange.TokenExchangeEndpoint` | AS of domain A (section 2.3): authenticates the client, checks the `subject_token` and that this client may use it (5.3), resolves `resource` or `audience` to one partner domain, narrows the scope, signs the JWT grant |
+| Subject tokens | `exchange.SelfIssuedAccessTokens` | Accepts RFC 9068 access tokens A's AS issued itself; `SubjectTokenValidator` is pluggable for other kinds |
+| JWT grant | `exchange.JwtGrantIssuer` | `iss`, `sub`, one `aud` for B's AS, `iat`, `exp` (60 s, never past the `subject_token`), `jti`, `scope`, `client_id` (RFC 8693 4.3), transcribed claims |
+| Grant validator | `redemption.GrantValidator` | AS of domain B (section 2.4.2): the RFC 7523 section 3 checks, `typ`, algorithm, single `aud`, lifetime, single use by `jti` |
+| Token endpoint for the grant | `redemption.RedemptionEndpoint` | Authenticates the client (5.5), validates the grant, maps the subject (MUST deny if unknown), applies policy, issues an access token with no refresh token (5.4) |
+| Trusted domains | `redemption.TrustedDomains`, `keys.KeyResolver` | Keys entered by hand or fetched from `jwks_uri` through RFC 8414 or OIDC metadata, cached, throttled, kept through outages |
+| Claims transcription | `exchange.GrantTranscription`, `redemption.SubjectMapper`, `redemption.AccessPolicy` | Subject mapping, claim filtering and scope narrowing (section 2.5), on both sides |
+| Client authentication | `oauth.RegisteredClients` | `client_secret_basic`, `client_secret_post`, `private_key_jwt` (with RFC 10070's `aud`) |
+| Metadata | `metadata.AuthorizationServerMetadata` | RFC 8414, with `identity_chaining_requested_token_types_supported` (section 3) on A's AS |
+| http4s routes | `http.AuthorizationServerRoutes` | Token endpoint (dispatch by `grant_type`), metadata and JWK Set, at the URLs the metadata advertises |
+| Client | `client.ChainingClient` | RFC 9728 discovery of B's AS, RFC 8414 metadata, the exchange at A and the redemption at B |
+
+### Choices on what the RFC leaves open
+
+| Open point | Choice here |
 |---|---|
-| Token exchange endpoint | AS of domain A: checks the client and its `subject_token`, issues the JWT grant (section 2.3) |
-| Grant validator and token endpoint | AS of domain B: validates the grant, maps the subject, issues the access token (section 2.4) |
-| Trusted domains | B's list of trusted ASes of other domains, with keys configured or fetched from `jwks_uri` |
-| Client | Discovery of B's AS (RFC 9728), the exchange at A and the redemption at B |
-| Claims transcription | Pluggable subject mapping, claim filtering and scope narrowing (section 2.5) |
-| Metadata | `identity_chaining_requested_token_types_supported` (section 3) |
-| http4s routes | Token endpoints for both roles |
+| How B's AS learns A's keys (2.1) | Either: `KeySource.Static` or `KeySource.Remote` (JWK Set URL, or `jwks_uri` from A's metadata) |
+| The grant's `typ` | None defined by the RFC, so `JWT` by default; B refuses every explicit type unless configured (`ExpectedType`), so an access token, a WAG or an ID-JAG is never taken for the grant |
+| `jti` and replay (5.5) | A always sends a `jti`; B requires one by default and accepts each once (`ReplayGuard.inMemory`, one per instance) |
+| Lifetimes | Grant 60 s, access token 5 minutes, both configurable |
+| Client authentication | Required at both ASes by default (5.1, 5.3, 5.5) |
+| Claim names (2.5) | Nothing forwarded unless listed per domain (`forwardClaims`, `copyClaims`); registered claims can't be listed (`ExtraClaimName`) |
+
+### Not implemented
+
+- Appendix B.3 (`requested_cnf`, DPoP- or mTLS-bound tokens) and the `jwt-dpop` grant.
+- `actor_token` (delegation): it is refused rather than ignored.
+- A shared replay store for several instances: implement `ReplayGuard` on e.g. Redis.
 
 ## Build and test
 
@@ -46,6 +69,7 @@ Requires a JDK and sbt 2.1.3. The project uses Scala 3.9.0 with strict compiler 
 ```sh
 sbt --client compile
 sbt --client test
+sbt --client scalafmtCheckAll
 ```
 
 [rfc]: https://www.rfc-editor.org/rfc/rfc10092.html
