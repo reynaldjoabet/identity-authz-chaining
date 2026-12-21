@@ -9,6 +9,7 @@ import java.util.{Date, UUID}
 
 import identitychaining.jwt.SigningKey
 import identitychaining.model.*
+import identitychaining.repository.TargetDomain
 
 /** Signs the JWT authorization grant (RFC 10092 section 2.3.3).
   *

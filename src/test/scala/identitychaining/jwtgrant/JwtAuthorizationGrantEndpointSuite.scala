@@ -10,6 +10,7 @@ import scala.jdk.CollectionConverters.*
 import identitychaining.jwt.ExpectedJwtType
 import identitychaining.model.*
 import identitychaining.oauth.*
+import identitychaining.repository.TrustedDomainRepository
 import identitychaining.testkit.DomainB.*
 import identitychaining.testkit.Results.*
 import identitychaining.testkit.TestValues.*
@@ -166,7 +167,7 @@ class JwtAuthorizationGrantEndpointSuite extends CatsEffectSuite {
     }
   }
 
-  test("TrustedDomainRegistry.inMemory refuses an issuer trusted twice") {
-    assert(TrustedDomainRegistry.inMemory[IO](List(trustedA, trustedA.copy(id = DomainId("a2")))).isLeft)
+  test("TrustedDomainRepository.inMemory refuses an issuer trusted twice") {
+    assert(TrustedDomainRepository.inMemory[IO](List(trustedA, trustedA.copy(id = DomainId("a2")))).isLeft)
   }
 }

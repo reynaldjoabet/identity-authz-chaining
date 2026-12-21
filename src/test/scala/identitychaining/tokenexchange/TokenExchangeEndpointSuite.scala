@@ -8,6 +8,7 @@ import scala.jdk.CollectionConverters.*
 
 import identitychaining.model.*
 import identitychaining.oauth.*
+import identitychaining.repository.{GrantAudience, TargetDomain, TargetDomainRepository}
 import identitychaining.testkit.DomainA.*
 import identitychaining.testkit.Results.*
 import identitychaining.testkit.TestValues.*
@@ -197,10 +198,10 @@ class TokenExchangeEndpointSuite extends CatsEffectSuite {
       .map(expectError(_, "unsupported_grant_type"))
   }
 
-  test("TargetDomainRegistry.inMemory refuses ambiguous configuration") {
+  test("TargetDomainRepository.inMemory refuses ambiguous configuration") {
     val clash = TargetDomain(DomainId("c"), bIssuer, resources = Set(bAsResource))
-    assert(TargetDomainRegistry.inMemory[IO](List(targetB, clash)).isLeft)
-    assert(TargetDomainRegistry.inMemory[IO](List(targetB, targetB)).isLeft)
-    assert(TargetDomainRegistry.inMemory[IO](List(TargetDomain(DomainId("c"), bIssuer))).isLeft)
+    assert(TargetDomainRepository.inMemory[IO](List(targetB, clash)).isLeft)
+    assert(TargetDomainRepository.inMemory[IO](List(targetB, targetB)).isLeft)
+    assert(TargetDomainRepository.inMemory[IO](List(TargetDomain(DomainId("c"), bIssuer))).isLeft)
   }
 }

@@ -1,4 +1,4 @@
-package identitychaining.tokenexchange
+package identitychaining.repository
 
 import cats.Applicative
 import cats.syntax.all.*
@@ -8,10 +8,10 @@ import identitychaining.model.*
 /** The domains B that clients of this AS may chain to, looked up by how a token exchange request names them: its
   * `resource` or its `audience` (RFC 8693 section 2.1).
   *
-  * Back it with whatever holds the domains; [[TargetDomainRegistry.inMemory]] is for domains fixed in configuration.
+  * Back it with whatever holds the domains; [[TargetDomainRepository.inMemory]] is for domains fixed in configuration.
   * Each `resource` and each `audience` value names at most one domain.
   */
-trait TargetDomainRegistry[F[_]] {
+trait TargetDomainRepository[F[_]] {
 
   /** The domain this `resource` value names, or None. */
   def forResource(resource: ResourceUri): F[Option[TargetDomain]]
@@ -20,12 +20,12 @@ trait TargetDomainRegistry[F[_]] {
   def forAudience(audience: Audience): F[Option[TargetDomain]]
 }
 
-object TargetDomainRegistry {
+object TargetDomainRepository {
 
   /** Domains fixed in configuration. Refuses two domains with one id, and a `resource` or `audience` value that names
     * two domains. A domain with no `resource` or `audience` value could never be named, so it is refused too.
     */
-  def inMemory[F[_]: Applicative](domains: List[TargetDomain]): Either[String, TargetDomainRegistry[F]] = {
+  def inMemory[F[_]: Applicative](domains: List[TargetDomain]): Either[String, TargetDomainRepository[F]] = {
     def clashes(values: TargetDomain => Set[String]): List[String] =
       domains
         .flatMap(d => values(d).toList.map(_ -> d.id))
@@ -49,7 +49,7 @@ object TargetDomainRegistry {
     Either.cond(errors.isEmpty, new InMemory[F](domains), errors.mkString("; "))
   }
 
-  private final class InMemory[F[_]: Applicative](domains: List[TargetDomain]) extends TargetDomainRegistry[F] {
+  private final class InMemory[F[_]: Applicative](domains: List[TargetDomain]) extends TargetDomainRepository[F] {
     private val byResource = domains.flatMap(d => d.resources.toList.map(_ -> d)).toMap
     private val byAudience = domains.flatMap(d => d.audiences.toList.map(_ -> d)).toMap
 

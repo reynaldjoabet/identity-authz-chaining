@@ -6,10 +6,11 @@ import com.nimbusds.jwt.JWTClaimsSet
 import java.time.Instant
 import java.util.{Date, UUID}
 
-import identitychaining.tokenexchange.*
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
 import identitychaining.oauth.*
+import identitychaining.repository.{TargetDomain, TargetDomainRepository}
+import identitychaining.tokenexchange.*
 import identitychaining.testkit.TestValues.*
 
 /** The AS of domain A, wired as in production, with `client-a` registered and domain B as its target. */
@@ -35,7 +36,7 @@ object DomainA {
       new TokenExchangeEndpoint[IO](
         config,
         clients,
-        valid(TargetDomainRegistry.inMemory[IO](targets)),
+        valid(TargetDomainRepository.inMemory[IO](targets)),
         new SelfIssuedAccessTokenValidator[IO](
           aIssuer,
           KeySource.Static(jwks(aKey)),

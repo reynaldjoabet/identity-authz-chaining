@@ -1,4 +1,4 @@
-package identitychaining.clientauth
+package identitychaining.repository
 
 import cats.effect.IO
 import munit.CatsEffectSuite
@@ -6,15 +6,15 @@ import munit.CatsEffectSuite
 import identitychaining.model.*
 import identitychaining.testkit.TestValues.*
 
-class ClientRegistrySuite extends CatsEffectSuite {
+class ClientRepositorySuite extends CatsEffectSuite {
 
   private val registered = RegisteredClient(clientId, RegisteredCredential.Secret(clientSecret.hash))
 
   test("inMemory finds a client by id, and nothing for another id") {
-    val registry = valid(ClientRegistry.inMemory[IO](List(registered)))
+    val repository = valid(ClientRepository.inMemory[IO](List(registered)))
     for {
-      found   <- registry.find(clientId)
-      missing <- registry.find(ClientId("nobody"))
+      found   <- repository.find(clientId)
+      missing <- repository.find(ClientId("nobody"))
     } yield {
       assertEquals(found, Some(registered))
       assertEquals(missing, None)
@@ -23,7 +23,7 @@ class ClientRegistrySuite extends CatsEffectSuite {
 
   test("inMemory refuses a client id registered twice") {
     assertEquals(
-      ClientRegistry.inMemory[IO](List(registered, registered)).left.toOption,
+      ClientRepository.inMemory[IO](List(registered, registered)).left.toOption,
       Some(s"client ids registered more than once: $clientId")
     )
   }

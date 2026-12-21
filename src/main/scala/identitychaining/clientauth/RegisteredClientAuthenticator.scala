@@ -10,15 +10,17 @@ import identitychaining.jwt.{ExpectedJwtType, Jose, ReplayGuard}
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
 import identitychaining.oauth.{BasicCredentials, ClientAuthMethod, OAuthError, TokenRequestForm}
+import identitychaining.repository.{ClientRepository, RegisteredClient, RegisteredCredential}
 
-/** Authenticates the clients in `registry` with a client secret or `private_key_jwt`, of the methods the config allows.
+/** Authenticates the clients in `repository` with a client secret or `private_key_jwt`, of the methods the config
+  * allows.
   *
   * Every failure is the same `invalid_client` to the client, so the answer does not reveal whether a client id exists.
   * A client MUST NOT use more than one method in a request (RFC 6749 section 2.3).
   */
 final class RegisteredClientAuthenticator[F[_]: Sync](
     config: ClientAuthenticationConfig,
-    registry: ClientRegistry[F],
+    repository: ClientRepository[F],
     keys: KeyResolver[F],
     replay: ReplayGuard[F]
 ) extends ClientAuthenticator[F] {
@@ -105,7 +107,7 @@ final class RegisteredClientAuthenticator[F[_]: Sync](
 
   /** None for an id that is not well formed, which no client can have. */
   private def find(id: String): F[Option[RegisteredClient]] =
-    ClientId.option(id).flatTraverse(registry.find)
+    ClientId.option(id).flatTraverse(repository.find)
 
   /** RFC 7523 section 3 for client assertions, with RFC 7521 section 4.2 and RFC 10070. */
   private def privateKeyJwt(

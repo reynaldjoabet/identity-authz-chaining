@@ -12,6 +12,7 @@ import identitychaining.jwtgrant.*
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
 import identitychaining.oauth.*
+import identitychaining.repository.{TrustedDomain, TrustedDomainRepository}
 import identitychaining.testkit.TestValues.*
 
 /** The AS of domain B, wired as in production, trusting domain A and with `client-a` registered. */
@@ -35,7 +36,7 @@ object DomainB {
           clients,
           new JwtAuthorizationGrantValidator[IO](
             config,
-            valid(TrustedDomainRegistry.inMemory[IO](domains)),
+            valid(TrustedDomainRepository.inMemory[IO](domains)),
             keys,
             replay
           ),

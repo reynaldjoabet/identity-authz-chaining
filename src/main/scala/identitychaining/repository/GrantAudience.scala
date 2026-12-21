@@ -1,4 +1,4 @@
-package identitychaining.tokenexchange
+package identitychaining.repository
 
 import identitychaining.model.*
 

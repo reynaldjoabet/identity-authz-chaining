@@ -33,14 +33,14 @@ and iron. Each file holds one type and its companion; a refined type's iron cons
 
 | Part | Where | What it does |
 |---|---|---|
-| Token exchange endpoint | `tokenexchange.TokenExchangeEndpoint` | AS of domain A (section 2.3): authenticates the client, checks the `subject_token` and that this client may use it (5.3), resolves `resource` or `audience` to one target domain of a `TargetDomainRegistry`, narrows the scope, signs the JWT authorization grant |
+| Token exchange endpoint | `tokenexchange.TokenExchangeEndpoint` | AS of domain A (section 2.3): authenticates the client, checks the `subject_token` and that this client may use it (5.3), resolves `resource` or `audience` to one target domain of a `TargetDomainRepository`, narrows the scope, signs the JWT authorization grant |
 | Subject tokens | `tokenexchange.SelfIssuedAccessTokenValidator` | Accepts RFC 9068 access tokens A's AS issued itself; `SubjectTokenValidator` is pluggable for other kinds |
 | JWT authorization grant | `tokenexchange.JwtAuthorizationGrantIssuer` | `iss`, `sub`, one `aud` for B's AS, `iat`, `exp` (60 s, never past the `subject_token`), `jti`, `scope`, `client_id` (RFC 8693 4.3), transcribed claims |
 | Grant validation | `jwtgrant.JwtAuthorizationGrantValidator` | AS of domain B (section 2.4.2): the RFC 7523 section 3 checks, `typ`, algorithm, single `aud`, lifetime, single use by `jti` |
 | Access token request with the grant | `jwtgrant.JwtAuthorizationGrantEndpoint` | Authenticates the client (5.5), validates the grant, maps the subject (MUST deny if unknown), applies policy, issues an access token with no refresh token (5.4) |
-| Trusted domains | `jwtgrant.TrustedDomainRegistry`, `keys.KeyResolver` | Keys entered by hand or fetched from `jwks_uri` through RFC 8414 or OIDC metadata, cached, throttled, kept through outages |
+| Trusted domains | `repository.TrustedDomainRepository`, `keys.KeyResolver` | Keys entered by hand or fetched from `jwks_uri` through RFC 8414 or OIDC metadata, cached, throttled, kept through outages |
 | Claims transcription | `tokenexchange.ClaimsTranscription`, `jwtgrant.SubjectTranscription`, `jwtgrant.AuthorizationPolicy` | Subject mapping, claim filtering and scope narrowing (section 2.5), on both sides |
-| Client authentication | `clientauth.RegisteredClientAuthenticator`, `clientauth.ClientRegistry` | `client_secret_basic`, `client_secret_post`, `private_key_jwt` (with RFC 10070's `aud`), of the methods the config accepts |
+| Client authentication | `clientauth.RegisteredClientAuthenticator`, `repository.ClientRepository` | `client_secret_basic`, `client_secret_post`, `private_key_jwt` (with RFC 10070's `aud`), of the methods the config accepts |
 | Token requests and responses | `tokenexchange.TokenExchangeRequest` and `TokenExchangeResponse`, `jwtgrant.AccessTokenRequest` and `AccessTokenResponse` | RFC 8693 sections 2.1 and 2.2.1 (the exchange; the grant comes back with `issued_token_type` JWT and `token_type` `N_A`), RFC 7523 section 2.1 and RFC 6749 section 5.1 (the access token, no refresh token); the client writes the requests and reads the responses, the endpoints the other way round |
 | Metadata | `metadata.AuthorizationServerMetadata` | RFC 8414, with `identity_chaining_requested_token_types_supported` (section 3) on A's AS |
 | http4s routes | `http.AuthorizationServerRoutes` | Token endpoint (dispatch by `grant_type`), metadata and JWK Set, at the URLs the metadata advertises |

@@ -8,18 +8,12 @@ import com.nimbusds.jose.{JOSEObjectType, JWSAlgorithm, JWSHeader}
 import com.nimbusds.jwt.{JWTClaimsSet, SignedJWT}
 import munit.Assertions.*
 
-import identitychaining.clientauth.{
-  ClientAuthenticationConfig,
-  ClientAuthenticator,
-  ClientRegistry,
-  RegisteredClient,
-  RegisteredClientAuthenticator,
-  RegisteredCredential
-}
+import identitychaining.clientauth.{ClientAuthenticationConfig, ClientAuthenticator, RegisteredClientAuthenticator}
 import identitychaining.jwt.{ReplayGuard, SigningKey}
 import identitychaining.keys.KeyResolver
 import identitychaining.model.*
 import identitychaining.oauth.*
+import identitychaining.repository.{ClientRepository, RegisteredClient, RegisteredCredential}
 
 /** The RFC's running example: a user of domain A (`johndoe@a.example`) whose client calls an API in domain B. The hosts
   * and the key id are the RFC's.
@@ -61,14 +55,14 @@ object TestValues {
 
   def clientsAt(issuer: IssuerId, tokenEndpoint: HttpsUrl, extra: RegisteredClient*): IO[ClientAuthenticator[IO]] =
     ReplayGuard.inMemory[IO].map { replay =>
-      val registry = valid(
-        ClientRegistry.inMemory[IO](
+      val repository = valid(
+        ClientRepository.inMemory[IO](
           RegisteredClient(clientId, RegisteredCredential.Secret(clientSecret.hash)) :: extra.toList
         )
       )
       new RegisteredClientAuthenticator[IO](
         ClientAuthenticationConfig(issuer, tokenEndpoint),
-        registry,
+        repository,
         KeyResolver.static[IO],
         replay
       )

@@ -1,4 +1,4 @@
-package identitychaining.jwtgrant
+package identitychaining.repository
 
 import identitychaining.jwt.ExpectedJwtType
 import identitychaining.keys.KeySource

@@ -11,6 +11,7 @@ import identitychaining.jwt.ReplayGuard
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
 import identitychaining.oauth.{BasicCredentials, ClientAuthMethod, OAuthErrorCode, TokenRequestForm}
+import identitychaining.repository.{ClientRepository, RegisteredClient, RegisteredCredential}
 import identitychaining.testkit.TestValues.*
 
 class RegisteredClientAuthenticatorSuite extends CatsEffectSuite {
@@ -22,8 +23,8 @@ class RegisteredClientAuthenticatorSuite extends CatsEffectSuite {
 
   private def authenticator(config: ClientAuthenticationConfig = ClientAuthenticationConfig(aIssuer, aTokenEndpoint)) =
     ReplayGuard.inMemory[IO].map { replay =>
-      val registry = valid(
-        ClientRegistry.inMemory[IO](
+      val repository = valid(
+        ClientRepository.inMemory[IO](
           List(
             RegisteredClient(clientId, RegisteredCredential.Secret(clientSecret.hash)),
             RegisteredClient(postClient, RegisteredCredential.Secret(postSecret.hash, allowPost = true)),
@@ -31,7 +32,7 @@ class RegisteredClientAuthenticatorSuite extends CatsEffectSuite {
           )
         )
       )
-      new RegisteredClientAuthenticator[IO](config, registry, KeyResolver.static[IO], replay)
+      new RegisteredClientAuthenticator[IO](config, repository, KeyResolver.static[IO], replay)
     }
 
   private def assertion(

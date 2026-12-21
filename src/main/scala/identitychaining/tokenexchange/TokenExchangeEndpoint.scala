@@ -8,6 +8,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import identitychaining.clientauth.{AuthenticatedClient, ClientAuthenticator}
 import identitychaining.model.*
 import identitychaining.oauth.*
+import identitychaining.repository.{TargetDomain, TargetDomainRepository}
 
 /** The token endpoint of the AS of domain A for identity chaining (RFC 10092 section 2.3): a token exchange (RFC 8693)
   * whose result is a JWT grant for the AS of domain B.
@@ -23,7 +24,7 @@ import identitychaining.oauth.*
 final class TokenExchangeEndpoint[F[_]: Sync](
     config: TokenExchangeConfig,
     clients: ClientAuthenticator[F],
-    targets: TargetDomainRegistry[F],
+    targets: TargetDomainRepository[F],
     subjectTokens: SubjectTokenValidator[F],
     transcription: ClaimsTranscription[F],
     grants: JwtAuthorizationGrantIssuer[F]
