@@ -87,7 +87,7 @@ object KeyResolutionService {
   def ember[F[_]: Async: Network: LoggerFactory]: Resource[F, KeyResolutionService[F]] =
     emberClient[F]().evalMap(client => http[F](client))
 
-  private[identitychaining] val LoggerName = "identitychaining.service.keys.KeyResolutionService"
+  private[keys] val LoggerName = "identitychaining.service.keys.KeyResolutionService"
 
   /** What is known about one location's keys: the last ones fetched, and the last failure if it came after them. */
   private[keys] final case class Cached(

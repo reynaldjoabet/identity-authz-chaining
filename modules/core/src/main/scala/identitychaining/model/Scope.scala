@@ -29,5 +29,5 @@ object Scope extends RefinedSubtype[String, Match["[\\x21\\x23-\\x5B\\x5D-\\x7E]
     scopes.toList.sorted[String].mkString(" ")
 
   /** `scope` in a token response: one space-separated string, read with [[parse]]. */
-  private[identitychaining] given setCodec: JsonValueCodec[Set[Scope]] = stringCodec("scope")(parse)(render)
+  private[model] given setCodec: JsonValueCodec[Set[Scope]] = stringCodec("scope")(parse)(render)
 }

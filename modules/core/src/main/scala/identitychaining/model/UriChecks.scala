@@ -3,7 +3,7 @@ package identitychaining.model
 import java.net.URI
 import scala.util.Try
 
-private[identitychaining] object UriChecks {
+private[model] object UriChecks {
   def https(value: String, allowQuery: Boolean): Boolean =
     Try(new URI(value)).toOption.exists { u =>
       "https".equals(u.getScheme) &&

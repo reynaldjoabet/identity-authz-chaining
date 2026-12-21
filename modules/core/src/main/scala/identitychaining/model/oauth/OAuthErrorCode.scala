@@ -28,7 +28,7 @@ object OAuthErrorCode extends RefinedSubtype[String, OAuthErrorCodeConstraint] {
   /** Defined in RFC 6749 section 4.1.2.1; used here when another party's keys cannot be fetched. */
   val TemporarilyUnavailable: OAuthErrorCode = OAuthErrorCode("temporarily_unavailable")
 
-  private[identitychaining] given codec: JsonValueCodec[OAuthErrorCode] = stringCodec("error code")(either)(c => c)
+  private[model] given codec: JsonValueCodec[OAuthErrorCode] = stringCodec("error code")(either)(c => c)
 }
 
 /** RFC 6749 section 5.2: `error = 1*NQSCHAR`, where `NQSCHAR = %x20-21 / %x23-5B / %x5D-7E`. */

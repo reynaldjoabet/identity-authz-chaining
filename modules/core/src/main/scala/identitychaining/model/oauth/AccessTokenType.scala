@@ -28,7 +28,7 @@ object AccessTokenType extends RefinedSubtype[String, AccessTokenTypeConstraint]
   /** RFC 9449: a DPoP-bound token, sent as `Authorization: DPoP` with a DPoP proof. */
   val DPoP: AccessTokenType = AccessTokenType("DPoP")
 
-  private[identitychaining] given codec: JsonValueCodec[AccessTokenType] = stringCodec("token type")(either)(t => t)
+  private[model] given codec: JsonValueCodec[AccessTokenType] = stringCodec("token type")(either)(t => t)
 
   extension (t: AccessTokenType) {
 

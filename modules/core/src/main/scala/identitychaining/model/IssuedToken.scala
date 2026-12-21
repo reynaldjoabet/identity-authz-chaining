@@ -14,5 +14,5 @@ object IssuedToken {
   /** For tokens this library has just signed. */
   private[identitychaining] def signed(value: String): IssuedToken = new IssuedToken(value)
 
-  private[identitychaining] given codec: JsonValueCodec[IssuedToken] = stringCodec("token")(either)(_.value)
+  private[model] given codec: JsonValueCodec[IssuedToken] = stringCodec("token")(either)(_.value)
 }

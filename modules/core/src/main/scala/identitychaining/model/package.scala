@@ -9,7 +9,7 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.*
 /** The config of every derived JSON body: snake_case names, as OAuth and its metadata use. `inline`, because
   * `JsonCodecMaker.make` reads its config while compiling and cannot see through a `val`.
   */
-private[identitychaining] inline def makerConfig: CodecMakerConfig =
+private[model] inline def makerConfig: CodecMakerConfig =
   CodecMakerConfig.withFieldNameMapper(JsonCodecMaker.enforce_snake_case)
 
 // The message may end up in an error or a log, so it must not contain a dump of the body.
@@ -22,7 +22,7 @@ private[identitychaining] def readJson[A: JsonValueCodec](json: Array[Byte]): Ei
 
 /** A codec for `A` that writes and reads its JSON as a `W`: `from` checks what is read, and its `Left` fails the read.
   */
-private[identitychaining] def mappedCodec[W, A](wire: JsonValueCodec[W])(from: W => Either[String, A])(
+private[model] def mappedCodec[W, A](wire: JsonValueCodec[W])(from: W => Either[String, A])(
     to: A => W
 ): JsonValueCodec[A] =
   new JsonValueCodec[A] {
@@ -43,7 +43,7 @@ private val stringJson: JsonValueCodec[String] = JsonCodecMaker.make
 /** A codec for a type written as a JSON string, such as a refined type: `from` checks what is read, and its message is
   * reported after `what`, since jsoniter's own message does not name the field.
   */
-private[identitychaining] def stringCodec[A](what: String)(from: String => Either[String, A])(
+private[model] def stringCodec[A](what: String)(from: String => Either[String, A])(
     to: A => String
 ): JsonValueCodec[A] =
   mappedCodec(stringJson)(from(_).left.map(e => s"$what: $e"))(to)

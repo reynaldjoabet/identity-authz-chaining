@@ -23,5 +23,5 @@ object Assertion {
   def either(value: String): Either[String, Assertion] =
     Either.cond(CompactJws.matches(value), new Assertion(value), "Should be a signed JWT in compact form")
 
-  private[identitychaining] given codec: JsonValueCodec[Assertion] = stringCodec("JWT")(either)(_.value)
+  private[model] given codec: JsonValueCodec[Assertion] = stringCodec("JWT")(either)(_.value)
 }
