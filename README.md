@@ -26,6 +26,24 @@ Neither domain hands its own tokens to the other, and each keeps control of who 
 - [docs/comparison-with-wag.md](docs/comparison-with-wag.md): how identity chaining relates to the
   Workload Authorization Grant (WAG), and how an agent acting for a user might use both.
 
+## Modules
+
+Each role is its own sbt module, so a deployment depends only on what it runs: a workload that chains needs only the
+client, and each authorization server needs only its own side.
+
+| Module | Artifact | Depends on | For |
+|---|---|---|---|
+| `modules/core` | `identity-authz-chaining-core` | | The protocol every role shares: value types, OAuth vocabulary, the token requests and responses, metadata documents, JWT handling, outgoing HTTP |
+| `modules/server` | `identity-authz-chaining-server` | core | What both authorization servers need: client authentication, key resolution, replay protection, metadata, the http4s routes |
+| `modules/authorization-server-a` | `identity-authz-chaining-authorization-server-a` | server | Domain A's AS: the token exchange that issues the JWT authorization grant (section 2.3) |
+| `modules/authorization-server-b` | `identity-authz-chaining-authorization-server-b` | server | Domain B's AS: the access token request with the grant (section 2.4) |
+| `modules/client` | `identity-authz-chaining-client` | core | The client in domain A that chains to domain B (section 2.1) |
+| `tests` | not published | all | End-to-end tests: the client chaining through both servers over an in-memory network |
+
+The client does not depend on either server, and neither server on the other: code that crosses those lines does not
+compile. Inside each module the code is in layers, `model`, `config`, `repository`, `service` and `http`, which depend
+on each other in that order and never back. Each module's tests can use the test kits of the modules it depends on.
+
 ## What is implemented
 
 Package `identitychaining`, Scala 3, on cats-effect, http4s (Ember for outgoing calls), nimbus-jose-jwt, jsoniter-scala
@@ -72,7 +90,8 @@ Requires a JDK and sbt 2.1.3. The project uses Scala 3.9.0 with strict compiler 
 
 ```sh
 sbt --client compile
-sbt --client test
+sbt --client test                # every module
+sbt --client client/test         # one module: core, server, authorizationServerA, authorizationServerB, client, tests
 sbt --client scalafmtCheckAll
 ```
 
