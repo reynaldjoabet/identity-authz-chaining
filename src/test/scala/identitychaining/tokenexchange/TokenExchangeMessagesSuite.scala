@@ -11,7 +11,7 @@ import identitychaining.testkit.TestValues.*
 class TokenExchangeMessagesSuite extends FunSuite {
 
   private def read(json: String): Either[String, TokenExchangeResponse] =
-    Json.read[TokenExchangeResponse](json.getBytes("UTF-8"))
+    readJson[TokenExchangeResponse](json.getBytes("UTF-8"))
 
   test("the request the client writes is the request A's token endpoint reads") {
     val request = TokenExchangeRequest(

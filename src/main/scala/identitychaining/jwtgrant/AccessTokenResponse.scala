@@ -24,21 +24,21 @@ object AccessTokenResponse {
   /** Written by B's token endpoint, read by the client. Read: unknown fields, such as a `refresh_token`, are skipped
     * and `null` counts as absent.
     */
-  given codec: JsonValueCodec[AccessTokenResponse] = Json.objectCodec[AccessTokenResponse] { (x, out) =>
-    Json.writeString(out, "access_token", x.accessToken.value)
-    Json.writeString(out, "token_type", x.tokenType)
-    x.expiresIn.foreach(Json.writeLong(out, "expires_in", _))
-    x.scope.foreach(s => Json.writeString(out, "scope", Scope.render(s)))
+  given codec: JsonValueCodec[AccessTokenResponse] = jsonObjectCodec[AccessTokenResponse] { (x, out) =>
+    out.writeMember("access_token", x.accessToken.value)
+    out.writeMember("token_type", x.tokenType)
+    x.expiresIn.foreach(out.writeMember("expires_in", _))
+    x.scope.foreach(s => out.writeMember("scope", Scope.render(s)))
   } { in =>
     var accessToken = Option.empty[String]
     var tokenType   = Option.empty[String]
     var expiresIn   = Option.empty[Long]
     var scope       = Option.empty[String]
-    Json.readMembers(in) {
-      case "access_token" => accessToken = Json.optionalString(in)
-      case "token_type"   => tokenType = Json.optionalString(in)
-      case "expires_in"   => expiresIn = Json.optionalLong(in)
-      case "scope"        => scope = Json.optionalString(in)
+    in.readMembers {
+      case "access_token" => accessToken = in.optionalString()
+      case "token_type"   => tokenType = in.optionalString()
+      case "expires_in"   => expiresIn = in.optionalLong()
+      case "scope"        => scope = in.optionalString()
       case _              => in.skip()
     }
     AccessTokenResponse(

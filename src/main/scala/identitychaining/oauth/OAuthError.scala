@@ -4,7 +4,7 @@ import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import scala.concurrent.duration.FiniteDuration
 
-import identitychaining.model.{HttpsUrl, Json}
+import identitychaining.model.{HttpsUrl, jsonObjectCodec, optionalString, readMembers, writeMember}
 
 /** An OAuth error response from a token endpoint (RFC 6749 section 5.2). The token endpoint writes it and the client
   * reads it, both with [[OAuthError.codec]]; only `error`, `description` and `uri` are in the JSON body.
@@ -48,18 +48,18 @@ object OAuthError {
     * as absent, an `error_uri` that is not an https URL is dropped, and unknown fields are skipped. What is not in the
     * body keeps its default: the client sets `status`.
     */
-  given codec: JsonValueCodec[OAuthError] = Json.objectCodec[OAuthError] { (x, out) =>
-    Json.writeString(out, "error", x.error)
-    x.description.foreach(d => Json.writeString(out, "error_description", allowedChars(d)))
-    x.uri.foreach(u => Json.writeString(out, "error_uri", u))
+  given codec: JsonValueCodec[OAuthError] = jsonObjectCodec[OAuthError] { (x, out) =>
+    out.writeMember("error", x.error)
+    x.description.foreach(d => out.writeMember("error_description", allowedChars(d)))
+    x.uri.foreach(u => out.writeMember("error_uri", u))
   } { in =>
     var error       = Option.empty[String]
     var description = Option.empty[String]
     var uri         = Option.empty[String]
-    Json.readMembers(in) {
-      case "error"             => error = Json.optionalString(in)
-      case "error_description" => description = Json.optionalString(in)
-      case "error_uri"         => uri = Json.optionalString(in)
+    in.readMembers {
+      case "error"             => error = in.optionalString()
+      case "error_description" => description = in.optionalString()
+      case "error_uri"         => uri = in.optionalString()
       case _                   => in.skip()
     }
     OAuthError(

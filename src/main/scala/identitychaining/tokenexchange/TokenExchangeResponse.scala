@@ -24,22 +24,22 @@ object TokenExchangeResponse {
   /** Written by A's token endpoint, read by the client. Read: `issued_token_type` must be JWT, since nothing else is a
     * JWT authorization grant; `token_type` is not checked; unknown fields are skipped and `null` counts as absent.
     */
-  given codec: JsonValueCodec[TokenExchangeResponse] = Json.objectCodec[TokenExchangeResponse] { (x, out) =>
-    Json.writeString(out, "access_token", x.jwtAuthorizationGrant.value)
-    Json.writeString(out, "issued_token_type", TokenTypeId.Jwt)
-    Json.writeString(out, "token_type", AccessTokenType.NotApplicable)
-    x.expiresIn.foreach(Json.writeLong(out, "expires_in", _))
-    x.scope.foreach(s => Json.writeString(out, "scope", Scope.render(s)))
+  given codec: JsonValueCodec[TokenExchangeResponse] = jsonObjectCodec[TokenExchangeResponse] { (x, out) =>
+    out.writeMember("access_token", x.jwtAuthorizationGrant.value)
+    out.writeMember("issued_token_type", TokenTypeId.Jwt)
+    out.writeMember("token_type", AccessTokenType.NotApplicable)
+    x.expiresIn.foreach(out.writeMember("expires_in", _))
+    x.scope.foreach(s => out.writeMember("scope", Scope.render(s)))
   } { in =>
     var accessToken     = Option.empty[String]
     var issuedTokenType = Option.empty[String]
     var expiresIn       = Option.empty[Long]
     var scope           = Option.empty[String]
-    Json.readMembers(in) {
-      case "access_token"      => accessToken = Json.optionalString(in)
-      case "issued_token_type" => issuedTokenType = Json.optionalString(in)
-      case "expires_in"        => expiresIn = Json.optionalLong(in)
-      case "scope"             => scope = Json.optionalString(in)
+    in.readMembers {
+      case "access_token"      => accessToken = in.optionalString()
+      case "issued_token_type" => issuedTokenType = in.optionalString()
+      case "expires_in"        => expiresIn = in.optionalLong()
+      case "scope"             => scope = in.optionalString()
       case _                   => in.skip()
     }
     if (!issuedTokenType.contains(TokenTypeId.Jwt))

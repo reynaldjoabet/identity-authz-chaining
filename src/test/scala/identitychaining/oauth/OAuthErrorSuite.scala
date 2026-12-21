@@ -8,7 +8,7 @@ import identitychaining.model.*
 class OAuthErrorSuite extends FunSuite {
 
   private def read(json: String): Either[String, OAuthError] =
-    Json.read[OAuthError](json.getBytes("UTF-8"))
+    readJson[OAuthError](json.getBytes("UTF-8"))
 
   test("written: error and error_description, with the characters RFC 6749 section 5.2 forbids as '?'") {
     val json = writeToString(OAuthError.invalidRequest("bad \"scope\"\n"))
