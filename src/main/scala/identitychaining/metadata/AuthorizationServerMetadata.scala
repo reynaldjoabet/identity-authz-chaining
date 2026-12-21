@@ -3,8 +3,9 @@ package identitychaining.metadata
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
 
+import identitychaining.clientauth.ClientAuthenticator
 import identitychaining.model.*
-import identitychaining.oauth.{ClientAuthenticator, GrantType, GrantTypeHandler, ClientAuthMethod}
+import identitychaining.oauth.{ClientAuthMethod, GrantType, GrantTypeHandler}
 
 /** Authorization server metadata (RFC 8414 section 2) for an AS of either domain, or of both.
   *

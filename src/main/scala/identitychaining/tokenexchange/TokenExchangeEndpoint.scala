@@ -5,6 +5,7 @@ import cats.effect.Sync
 import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 
+import identitychaining.clientauth.{AuthenticatedClient, ClientAuthenticator}
 import identitychaining.model.*
 import identitychaining.oauth.*
 

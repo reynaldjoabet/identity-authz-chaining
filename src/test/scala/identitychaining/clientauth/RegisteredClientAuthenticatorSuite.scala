@@ -1,4 +1,4 @@
-package identitychaining.oauth
+package identitychaining.clientauth
 
 import cats.effect.IO
 import cats.syntax.all.*
@@ -7,8 +7,10 @@ import java.time.Instant
 import java.util.{Date, UUID}
 import munit.CatsEffectSuite
 
+import identitychaining.jwt.ReplayGuard
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
+import identitychaining.oauth.{BasicCredentials, ClientAuthMethod, OAuthErrorCode, TokenRequestForm}
 import identitychaining.testkit.TestValues.*
 
 class RegisteredClientAuthenticatorSuite extends CatsEffectSuite {

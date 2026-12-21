@@ -1,4 +1,4 @@
-package identitychaining.oauth
+package identitychaining.jwt
 
 import cats.effect.IO
 import cats.syntax.all.*

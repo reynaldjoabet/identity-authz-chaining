@@ -7,10 +7,11 @@ import com.nimbusds.jwt.JWTClaimsSet
 import java.time.Instant
 import java.util.{Date, UUID}
 
+import identitychaining.jwt.ReplayGuard
+import identitychaining.jwtgrant.*
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
 import identitychaining.oauth.*
-import identitychaining.jwtgrant.*
 import identitychaining.testkit.TestValues.*
 
 /** The AS of domain B, wired as in production, trusting domain A and with `client-a` registered. */

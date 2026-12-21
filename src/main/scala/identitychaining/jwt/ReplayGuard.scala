@@ -1,4 +1,4 @@
-package identitychaining.oauth
+package identitychaining.jwt
 
 import cats.Applicative
 import cats.effect.{Ref, Sync}

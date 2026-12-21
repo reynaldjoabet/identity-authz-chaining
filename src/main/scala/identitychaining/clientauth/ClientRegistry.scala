@@ -1,4 +1,4 @@
-package identitychaining.oauth
+package identitychaining.clientauth
 
 import cats.Applicative
 import cats.syntax.all.*

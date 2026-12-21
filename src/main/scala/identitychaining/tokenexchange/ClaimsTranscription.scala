@@ -3,8 +3,8 @@ package identitychaining.tokenexchange
 import cats.Applicative
 import cats.syntax.all.*
 
+import identitychaining.clientauth.AuthenticatedClient
 import identitychaining.model.*
-import identitychaining.oauth.AuthenticatedClient
 
 /** Claims transcription at the AS of domain A (RFC 10092 section 2.5): which name for the user B is told, and which
   * claims go with it. The scope has already been narrowed when this runs, and it may only be narrowed further.

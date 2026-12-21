@@ -1,8 +1,9 @@
-package identitychaining.oauth
+package identitychaining.clientauth
 
 import scala.concurrent.duration.*
 
 import identitychaining.model.*
+import identitychaining.oauth.ClientAuthMethod
 
 /** Settings of [[RegisteredClientAuthenticator]].
   *

@@ -1,6 +1,8 @@
-package identitychaining.oauth
+package identitychaining.clientauth
 
 import cats.effect.Sync
+
+import identitychaining.oauth.{BasicCredentials, ClientAuthMethod, OAuthError, TokenRequestForm}
 
 /** Checks the client credentials of a token request. */
 trait ClientAuthenticator[F[_]] {

@@ -8,7 +8,15 @@ import com.nimbusds.jose.{JOSEObjectType, JWSAlgorithm, JWSHeader}
 import com.nimbusds.jwt.{JWTClaimsSet, SignedJWT}
 import munit.Assertions.*
 
-import identitychaining.jwt.SigningKey
+import identitychaining.clientauth.{
+  ClientAuthenticationConfig,
+  ClientAuthenticator,
+  ClientRegistry,
+  RegisteredClient,
+  RegisteredClientAuthenticator,
+  RegisteredCredential
+}
+import identitychaining.jwt.{ReplayGuard, SigningKey}
 import identitychaining.keys.KeyResolver
 import identitychaining.model.*
 import identitychaining.oauth.*

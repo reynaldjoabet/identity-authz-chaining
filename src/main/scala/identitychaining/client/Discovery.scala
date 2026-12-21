@@ -7,7 +7,7 @@ import org.http4s.client.Client
 import scala.concurrent.duration.*
 
 import identitychaining.http.{boundedGet, emberClient}
-import identitychaining.metadata.WellKnown
+import identitychaining.metadata.{IssuerMetadata, ProtectedResourceMetadata, WellKnown}
 import identitychaining.model.*
 
 /** Finds ASes from published metadata: which AS protects a resource (RFC 9728), and where an AS's token endpoint is

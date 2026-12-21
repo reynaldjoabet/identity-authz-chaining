@@ -1,4 +1,4 @@
-package identitychaining.oauth
+package identitychaining.clientauth
 
 import identitychaining.keys.KeySource
 import identitychaining.model.*

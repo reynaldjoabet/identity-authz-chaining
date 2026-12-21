@@ -7,10 +7,9 @@ import com.nimbusds.jwt.{JWTClaimsSet, SignedJWT}
 import java.time.Instant
 import scala.jdk.CollectionConverters.*
 
-import identitychaining.jwt.Jose
+import identitychaining.jwt.{Jose, ReplayGuard}
 import identitychaining.keys.KeyResolver
 import identitychaining.model.*
-import identitychaining.oauth.ReplayGuard
 
 /** Checks a JWT grant the way RFC 7523 section 3 says, as RFC 10092 section 2.4.2 requires.
   *

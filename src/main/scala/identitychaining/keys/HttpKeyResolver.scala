@@ -11,7 +11,7 @@ import scala.concurrent.duration.*
 import org.http4s.client.Client
 
 import identitychaining.http.boundedGet
-import identitychaining.metadata.WellKnown
+import identitychaining.metadata.{IssuerMetadata, WellKnown}
 import identitychaining.model.*
 
 private final class HttpKeyResolver[F[_]: Async](

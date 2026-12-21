@@ -4,6 +4,7 @@ import cats.data.EitherT
 import cats.effect.Sync
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 
+import identitychaining.clientauth.ClientAuthenticator
 import identitychaining.model.*
 import identitychaining.oauth.*
 

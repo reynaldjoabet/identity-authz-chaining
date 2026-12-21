@@ -1,4 +1,4 @@
-package identitychaining.oauth
+package identitychaining.clientauth
 
 import cats.data.EitherT
 import cats.effect.{Clock, Sync}
@@ -6,9 +6,10 @@ import cats.syntax.all.*
 import com.nimbusds.jwt.{JWTClaimsSet, SignedJWT}
 import java.time.Instant
 
-import identitychaining.jwt.{ExpectedJwtType, Jose}
+import identitychaining.jwt.{ExpectedJwtType, Jose, ReplayGuard}
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
+import identitychaining.oauth.{BasicCredentials, ClientAuthMethod, OAuthError, TokenRequestForm}
 
 /** Authenticates the clients in `registry` with a client secret or `private_key_jwt`, of the methods the config allows.
   *

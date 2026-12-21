@@ -7,9 +7,9 @@ import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jwt.JWTClaimsSet
 import java.util.{Date, UUID}
 
+import identitychaining.clientauth.AuthenticatedClient
 import identitychaining.jwt.SigningKey
 import identitychaining.model.*
-import identitychaining.oauth.AuthenticatedClient
 
 /** JWT access tokens in the form of RFC 9068: `typ` `at+jwt`, `iss`, `sub` (the local subject), `aud` (the resource, or
   * the config's default), `iat`, `exp`, `jti`, `client_id` of the authenticated client, `scope`, and the claims the

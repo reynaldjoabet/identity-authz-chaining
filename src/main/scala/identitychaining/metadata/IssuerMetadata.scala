@@ -1,7 +1,9 @@
-package identitychaining.model
+package identitychaining.metadata
 
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
+
+import identitychaining.model.readJson
 
 // The fields are plain strings because these are read from the network. A derived codec would not check a refined
 // type's constraint, so each reader checks the fields it uses. Unknown fields are ignored.

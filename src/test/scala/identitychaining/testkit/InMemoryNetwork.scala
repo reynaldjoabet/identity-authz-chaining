@@ -7,11 +7,12 @@ import org.http4s.dsl.io.*
 import org.http4s.{HttpApp, HttpRoutes, Method, Uri}
 import org.typelevel.log4cats.LoggerFactory
 
+import identitychaining.clientauth.ClientAuthenticator
 import identitychaining.http.AuthorizationServerRoutes
 import identitychaining.keys.{KeyResolver, KeySource, RemoteKeys}
 import identitychaining.metadata.AuthorizationServerMetadata
 import identitychaining.model.*
-import identitychaining.oauth.{ClientAuthenticator, GrantTypeHandler}
+import identitychaining.oauth.GrantTypeHandler
 import identitychaining.testkit.DomainA.*
 import identitychaining.testkit.DomainB.*
 import identitychaining.testkit.TestValues.*
