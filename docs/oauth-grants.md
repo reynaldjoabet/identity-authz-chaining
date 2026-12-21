@@ -1039,12 +1039,15 @@ alone, and must refuse any JWT that carries a different kind's `typ`.
 
 #### `grant_type` and `typ` answer different questions
 
+`typ` tells apart different kinds of JWT presented under the same grant type. There are two
+separate questions, answered by two separate fields:
+
 | Question | Answered by | Example values |
 |---|---|---|
 | How is the JWT presented? | `grant_type`, in the request | `jwt-bearer`: as a bearer credential. `jwt-dpop`: bound to a key, with a DPoP proof |
-| What is the JWT? | `typ`, in the JWT's header | `oauth-wag+jwt`, `oauth-id-jag+jwt`, or none for an RFC 10092 grant |
+| What is the JWT? | `typ`, in the JWT's header | `oauth-wag+jwt`: a WAG. `oauth-id-jag+jwt`: an ID-JAG. None required: an RFC 10092 grant |
 
-The two are independent, so the same kind of JWT can arrive under either grant type:
+They don't depend on each other, so the same kind of JWT can arrive under either grant type:
 
 | JWT | `grant_type` | `typ` |
 |---|---|---|
