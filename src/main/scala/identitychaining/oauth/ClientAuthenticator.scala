@@ -14,7 +14,7 @@ trait ClientAuthenticator[F[_]] {
   ): F[Either[OAuthError, Option[AuthenticatedClient]]]
 
   /** The `token_endpoint_auth_methods_supported` to publish. */
-  def methods: List[TokenEndpointAuthMethod]
+  def methods: List[ClientAuthMethod]
 }
 
 object ClientAuthenticator {
@@ -30,6 +30,6 @@ object ClientAuthenticator {
           Left(OAuthError.invalidClient("this endpoint does not authenticate clients", basic.isDefined))
         else Right(None)
       }
-    def methods: List[TokenEndpointAuthMethod] = Nil
+    def methods: List[ClientAuthMethod] = Nil
   }
 }

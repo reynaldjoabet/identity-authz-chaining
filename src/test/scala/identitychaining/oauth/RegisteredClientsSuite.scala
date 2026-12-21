@@ -7,7 +7,6 @@ import java.time.Instant
 import java.util.{Date, UUID}
 import munit.CatsEffectSuite
 
-import identitychaining.IdentityChaining
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
 import identitychaining.testkit.TestValues.*
@@ -59,7 +58,10 @@ class RegisteredClientsSuite extends CatsEffectSuite {
 
   private def jwtForm(a: String, extra: (String, String)*): TokenRequestForm =
     TokenRequestForm.of(
-      (List("client_assertion_type" -> IdentityChaining.JwtClientAssertionType, "client_assertion" -> a) ++ extra)*
+      (List(
+        "client_assertion_type" -> ClientAuthMethod.JwtClientAssertionType,
+        "client_assertion"      -> a
+      ) ++ extra)*
     )
 
   test("client_secret_basic") {
@@ -70,7 +72,7 @@ class RegisteredClientsSuite extends CatsEffectSuite {
         auth.authenticate(Some(BasicCredentials("nobody", clientSecret.value)), TokenRequestForm.of()),
         auth.authenticate(basic, TokenRequestForm.of("client_id" -> "someone-else"))
       ).tupled.map { case (ok, wrong, unknown, mismatch) =>
-        assertEquals(ok, Right(Some(AuthenticatedClient(clientId, TokenEndpointAuthMethod.SecretBasic))))
+        assertEquals(ok, Right(Some(AuthenticatedClient(clientId, ClientAuthMethod.SecretBasic))))
         // The same answer whether or not the client exists.
         assertEquals(wrong.leftMap(_.description), unknown.leftMap(_.description))
         assert(wrong.left.exists(e => e.status == 401 && e.basicChallenge))
@@ -85,7 +87,7 @@ class RegisteredClientsSuite extends CatsEffectSuite {
         auth.authenticate(None, TokenRequestForm.of("client_id" -> postClient, "client_secret" -> postSecret.value)),
         auth.authenticate(None, TokenRequestForm.of("client_id" -> clientId, "client_secret" -> clientSecret.value))
       ).tupled.map { case (allowed, refused) =>
-        assertEquals(allowed.map(_.map(_.method)), Right(Some(TokenEndpointAuthMethod.SecretPost)))
+        assertEquals(allowed.map(_.map(_.method)), Right(Some(ClientAuthMethod.SecretPost)))
         assert(refused.left.exists(_.error == OAuthErrorCode.InvalidClient))
       }
     }
@@ -107,7 +109,7 @@ class RegisteredClientsSuite extends CatsEffectSuite {
     val a = assertion()
     authenticator().flatMap { auth =>
       (auth.authenticate(None, jwtForm(a)), auth.authenticate(None, jwtForm(a))).tupled.map { case (ok, again) =>
-        assertEquals(ok, Right(Some(AuthenticatedClient(jwtClient, TokenEndpointAuthMethod.PrivateKeyJwt))))
+        assertEquals(ok, Right(Some(AuthenticatedClient(jwtClient, ClientAuthMethod.PrivateKeyJwt))))
         assert(again.left.exists(_.error == OAuthErrorCode.InvalidClient))
       }
     }
@@ -151,9 +153,9 @@ class RegisteredClientsSuite extends CatsEffectSuite {
       assertEquals(
         auth.methods,
         List(
-          TokenEndpointAuthMethod.SecretBasic,
-          TokenEndpointAuthMethod.SecretPost,
-          TokenEndpointAuthMethod.PrivateKeyJwt
+          ClientAuthMethod.SecretBasic,
+          ClientAuthMethod.SecretPost,
+          ClientAuthMethod.PrivateKeyJwt
         )
       )
     }

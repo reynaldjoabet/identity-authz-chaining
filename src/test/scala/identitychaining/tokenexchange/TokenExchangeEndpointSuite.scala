@@ -6,7 +6,6 @@ import java.time.Instant
 import munit.CatsEffectSuite
 import scala.jdk.CollectionConverters.*
 
-import identitychaining.IdentityChaining
 import identitychaining.model.*
 import identitychaining.oauth.*
 import identitychaining.testkit.DomainA.*
@@ -102,7 +101,7 @@ class TokenExchangeEndpointSuite extends CatsEffectSuite {
 
   test("a subject_token issued to another client is refused (section 5.3)") {
     exchange(tokenExchangeForm(accessToken(client = otherClient), "resource" -> bAsResource)).map { r =>
-      assertEquals(errorOf(r, "invalid_request").description, "subject_token was not issued to this client")
+      assertEquals(errorOf(r, "invalid_request").description, Some("subject_token was not issued to this client"))
     }
   }
 
@@ -150,7 +149,7 @@ class TokenExchangeEndpointSuite extends CatsEffectSuite {
         tokenExchangeForm(
           accessToken(),
           "resource"             -> bAsResource,
-          "requested_token_type" -> IdentityChaining.JwtTokenType
+          "requested_token_type" -> TokenTypeId.Jwt
         )
       )
       actor <- exchange(
@@ -158,12 +157,12 @@ class TokenExchangeEndpointSuite extends CatsEffectSuite {
           accessToken(),
           "resource"         -> bAsResource,
           "actor_token"      -> "x",
-          "actor_token_type" -> IdentityChaining.AccessTokenType
+          "actor_token_type" -> TokenTypeId.AccessToken
         )
       )
       unsupported <- exchange(
         TokenRequestForm.of(
-          "grant_type"         -> IdentityChaining.TokenExchangeGrantType,
+          "grant_type"         -> GrantType.TokenExchange.value,
           "subject_token"      -> accessToken().value,
           "subject_token_type" -> "urn:ietf:params:oauth:token-type:saml2",
           "resource"           -> bAsResource
@@ -194,7 +193,7 @@ class TokenExchangeEndpointSuite extends CatsEffectSuite {
   }
 
   test("the wrong grant_type is refused") {
-    exchange(TokenRequestForm.of("grant_type" -> IdentityChaining.JwtBearerGrantType))
+    exchange(TokenRequestForm.of("grant_type" -> GrantType.JwtBearer.value))
       .map(expectError(_, "unsupported_grant_type"))
   }
 

@@ -10,8 +10,9 @@ import org.typelevel.ci.CIString
 import org.typelevel.log4cats.LoggerFactory
 import org.typelevel.log4cats.testing.TestingLoggerFactory
 
-import identitychaining.IdentityChaining
 import identitychaining.metadata.AuthorizationServerMetadata
+import identitychaining.model.TokenTypeId
+import identitychaining.oauth.GrantType
 import identitychaining.testkit.InMemoryNetwork
 import identitychaining.testkit.TestValues.*
 
@@ -28,8 +29,8 @@ class AuthorizationServerRoutesSuite extends CatsEffectSuite {
       )
     } yield {
       val md = readFromString[AuthorizationServerMetadata](body)
-      assertEquals(md.identityChainingRequestedTokenTypesSupported, Some(List(IdentityChaining.JwtTokenType)))
-      assertEquals(md.grantTypesSupported, List(IdentityChaining.TokenExchangeGrantType))
+      assertEquals(md.identityChainingRequestedTokenTypesSupported, Some(List(TokenTypeId.Jwt)))
+      assertEquals(md.grantTypesSupported, List(GrantType.TokenExchange.value))
       assertEquals(md.tokenEndpointAuthMethodsSupported, Some(List("client_secret_basic")))
       assert(body.contains("\"identity_chaining_requested_token_types_supported\""), body)
     }
@@ -43,7 +44,7 @@ class AuthorizationServerRoutesSuite extends CatsEffectSuite {
       )
     } yield {
       val md = readFromString[AuthorizationServerMetadata](body)
-      assertEquals(md.grantTypesSupported, List(IdentityChaining.JwtBearerGrantType))
+      assertEquals(md.grantTypesSupported, List(GrantType.JwtBearer.value))
       assertEquals(md.identityChainingRequestedTokenTypesSupported, None)
     }
   }
@@ -62,7 +63,7 @@ class AuthorizationServerRoutesSuite extends CatsEffectSuite {
       challenged <- http
         .run(
           Request[IO](Method.POST, url)
-            .withEntity(UrlForm("grant_type" -> IdentityChaining.TokenExchangeGrantType))
+            .withEntity(UrlForm("grant_type" -> GrantType.TokenExchange.value))
             .putHeaders(Authorization(HttpBasic(clientId, "wrong")))
         )
         .use(r => IO.pure((r.status.code, r.headers.get(CIString("WWW-Authenticate")).isDefined)))

@@ -10,8 +10,8 @@ import java.util.{Base64, Date, UUID}
 import org.http4s.headers.Authorization
 import org.http4s.{AuthScheme, Credentials}
 
-import identitychaining.IdentityChaining
 import identitychaining.model.PositiveDuration
+import identitychaining.oauth.ClientAuthMethod
 
 /** What a token request carries to authenticate the client: form parameters, an `Authorization` header, or neither. */
 private[client] final class ClientAuthenticationParameters[F[_]: Sync](assertionLifetime: PositiveDuration) {
@@ -43,7 +43,7 @@ private[client] final class ClientAuthenticationParameters[F[_]: Sync](assertion
           val assertion = key.sign(new JOSEObjectType("client-authentication+jwt"), claims)
           (
             List(
-              "client_assertion_type" -> IdentityChaining.JwtClientAssertionType,
+              "client_assertion_type" -> ClientAuthMethod.JwtClientAssertionType,
               "client_assertion"      -> assertion
             ),
             None

@@ -4,7 +4,6 @@ import cats.data.EitherT
 import cats.effect.Sync
 import cats.syntax.all.*
 
-import identitychaining.IdentityChaining
 import identitychaining.model.*
 import identitychaining.oauth.*
 
@@ -25,7 +24,7 @@ final class JwtAuthorizationGrantEndpoint[F[_]: Sync](
 
   private type Result[A] = EitherT[F, OAuthError, A]
 
-  val grantType: String = IdentityChaining.JwtBearerGrantType
+  val grantType: GrantType = GrantType.JwtBearer
 
   def handle(
       basic: Option[BasicCredentials],
@@ -34,7 +33,7 @@ final class JwtAuthorizationGrantEndpoint[F[_]: Sync](
     val flow: Result[TokenResponse.AccessToken] = for {
       grantType <- EitherT.fromEither[F](form.required("grant_type"))
       _         <- EitherT.cond[F](
-        grantType == this.grantType,
+        grantType == this.grantType.value,
         (),
         OAuthError.unsupportedGrantType(s"unsupported grant_type $grantType")
       )

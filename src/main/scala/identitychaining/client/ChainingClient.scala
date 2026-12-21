@@ -7,13 +7,12 @@ import fs2.io.net.Network
 import org.http4s.client.Client
 import org.http4s.{Method, UrlForm}
 
-import identitychaining.IdentityChaining
 import identitychaining.http.{EmberClients, HttpFetch}
 import identitychaining.model.*
-import identitychaining.oauth.TokenResponse
+import identitychaining.oauth.{GrantType, OAuthError, TokenResponse}
 
 /** The client side of RFC 10092, for a client in domain A: find B's AS, exchange a token at A's AS for a JWT grant, and
-  * requestAccessToken the grant at B's AS for an access token.
+  * present the grant at B's AS for an access token.
   *
   * [[chain]] does all three. [[exchange]] and [[requestAccessToken]] are the single steps, for callers that find B's AS
   * some other way.
@@ -68,22 +67,18 @@ final class ChainingClient[F[_]: Async](config: ChainingClientConfig, client: Cl
       NotConfigured("resource or audience is required").asLeft[TokenResponse.TokenExchange].pure[F]
     else {
       val params = List(
-        "grant_type"           -> IdentityChaining.TokenExchangeGrantType,
+        "grant_type"           -> GrantType.TokenExchange.value,
         "subject_token"        -> subjectToken.value,
         "subject_token_type"   -> (subjectTokenType: String),
-        "requested_token_type" -> IdentityChaining.JwtTokenType
+        "requested_token_type" -> TokenTypeId.Jwt
       ) ++ resource.map(r => "resource" -> (r: String)) ++ audience.map(a => "audience" -> (a: String)) ++
         scope.map(s => "scope" -> Scope.render(s))
-      post(config.domainA, config.domainACredentials, params).map(_.flatMap { body =>
-        for {
-          _ <- Either.cond(
-            body.issuedTokenType.contains(IdentityChaining.JwtTokenType),
-            (),
-            InvalidResponse(s"issued_token_type is ${body.issuedTokenType.getOrElse("(none)")}, not a JWT")
+      post(config.domainA, config.domainACredentials, params).map(_.flatMap {
+        case exchanged: TokenResponse.TokenExchange => Right(exchanged)
+        case _: TokenResponse.AccessToken           =>
+          Left(
+            InvalidResponse(s"issued_token_type is not ${TokenTypeId.Jwt}: A's AS issued no JWT authorization grant")
           )
-          grant <- Assertion.either(body.accessToken).leftMap(e => InvalidResponse(s"grant: $e"))
-          scope <- scopeOf(body)
-        } yield new TokenResponse.TokenExchange(grant, body.expiresIn, scope)
       })
     }
 
@@ -101,14 +96,13 @@ final class ChainingClient[F[_]: Async](config: ChainingClientConfig, client: Cl
       case None => NotConfigured(s"no credentials for ${domainB.issuer}").asLeft[TokenResponse.AccessToken].pure[F]
       case Some(credentials) =>
         val params = List(
-          "grant_type" -> IdentityChaining.JwtBearerGrantType,
+          "grant_type" -> GrantType.JwtBearer.value,
           "assertion"  -> jwtAuthorizationGrant.value
         ) ++ scope.map(s => "scope" -> Scope.render(s)) ++ resource.map(r => "resource" -> (r: String))
-        post(domainB, credentials, params).map(_.flatMap { body =>
-          for {
-            token <- IssuedToken.either(body.accessToken).leftMap(e => InvalidResponse(s"access_token: $e"))
-            scope <- scopeOf(body)
-          } yield new TokenResponse.AccessToken(token, body.tokenType, body.expiresIn, scope)
+        post(domainB, credentials, params).map(_.flatMap {
+          case issued: TokenResponse.AccessToken => Right(issued)
+          case _: TokenResponse.TokenExchange    =>
+            Left(InvalidResponse(s"B's AS answered with issued_token_type ${TokenTypeId.Jwt}, not an access token"))
         })
     }
 
@@ -134,20 +128,27 @@ final class ChainingClient[F[_]: Async](config: ChainingClientConfig, client: Cl
   private def resourceUri(url: String): Either[ChainingClientError, ResourceUri] =
     ResourceUri.either(url).leftMap(e => InvalidResponse(s"$url as a resource: $e"))
 
-  private def scopeOf(body: TokenResponseBody.Body): Either[ChainingClientError, Option[Set[Scope]]] =
-    body.scope.traverse(Scope.parse).leftMap(e => InvalidResponse(s"scope: $e"))
-
   private def post(
       as: RemoteAuthorizationServer,
       credentials: ClientCredentials,
       params: List[(String, String)]
-  ): F[Either[ChainingClientError, TokenResponseBody.Body]] =
+  ): F[Either[ChainingClientError, TokenResponse]] =
     clientAuth.of(as, credentials).flatMap { case (extra, header) =>
       val form = UrlForm((params ++ extra)*)
       http
         .request(as.tokenEndpoint, Method.POST, r => header.fold(r)(h => r.putHeaders(h)).withEntity(form))
-        .map(_.leftMap(Transport(_)).flatMap { case (status, body) => TokenResponseBody.read(status, body) })
+        .map(_.leftMap(Transport(_)).flatMap { case (status, body) => read(status, body) })
     }
+
+  /** The token endpoint's answer: successful (RFC 6749 section 5.1) or not (section 5.2). */
+  private def read(status: Int, body: Array[Byte]): Either[ChainingClientError, TokenResponse] =
+    if (status == 200)
+      Json.read[TokenResponse](body).leftMap(e => InvalidResponse(s"token response: $e"))
+    else
+      Json.read[OAuthError](body) match {
+        case Right(e) => Left(ChainingClientError.OAuth(e.copy(status = status)))
+        case Left(_)  => Left(InvalidResponse(s"token endpoint returned $status"))
+      }
 }
 
 object ChainingClient {

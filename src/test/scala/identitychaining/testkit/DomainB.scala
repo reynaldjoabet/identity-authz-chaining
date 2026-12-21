@@ -7,7 +7,6 @@ import com.nimbusds.jwt.JWTClaimsSet
 import java.time.Instant
 import java.util.{Date, UUID}
 
-import identitychaining.IdentityChaining
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
 import identitychaining.oauth.*
@@ -55,5 +54,5 @@ object DomainB {
     sign(key, typ, claims)
 
   def jwtBearerForm(assertion: String, extra: (String, String)*): TokenRequestForm =
-    TokenRequestForm.of((List("grant_type" -> IdentityChaining.JwtBearerGrantType, "assertion" -> assertion) ++ extra)*)
+    TokenRequestForm.of((List("grant_type" -> GrantType.JwtBearer.value, "assertion" -> assertion) ++ extra)*)
 }

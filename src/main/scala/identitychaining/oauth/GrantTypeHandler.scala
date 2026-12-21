@@ -8,7 +8,7 @@ package identitychaining.oauth
 trait GrantTypeHandler[F[_], R <: TokenResponse] {
 
   /** The `grant_type` value this handles. */
-  def grantType: String
+  def grantType: GrantType
 
   /** @param basic
     *   the request's `Authorization: Basic` credentials, if any

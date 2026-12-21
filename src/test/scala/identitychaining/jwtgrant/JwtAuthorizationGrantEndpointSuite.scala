@@ -47,7 +47,7 @@ class JwtAuthorizationGrantEndpointSuite extends CatsEffectSuite {
     jwtAuthorizationGrantEndpoint().flatMap { ep =>
       (ep.handle(basic, jwtBearerForm(g)), ep.handle(basic, jwtBearerForm(g))).tupled.map { case (first, second) =>
         assert(first.isRight, first)
-        assertEquals(errorOf(second, "invalid_grant").description, "grant was already used")
+        assertEquals(errorOf(second, "invalid_grant").description, Some("grant was already used"))
       }
     }
   }
@@ -73,7 +73,7 @@ class JwtAuthorizationGrantEndpointSuite extends CatsEffectSuite {
     bad.traverse { case (name, g) => requestAccessToken(jwtBearerForm(g)).map(name -> _) }.map {
       _.foreach { case (name, r) =>
         r match {
-          case Left(e)  => assertEquals(e.error.value, "invalid_grant", s"$name: ${e.description}")
+          case Left(e)  => assertEquals(e.error: String, "invalid_grant", s"$name: ${e.description}")
           case Right(_) => fail(s"$name: accepted")
         }
       }
@@ -156,7 +156,7 @@ class JwtAuthorizationGrantEndpointSuite extends CatsEffectSuite {
     for {
       notJwt  <- requestAccessToken(jwtBearerForm("not-a-jwt"))
       missing <- requestAccessToken(
-        TokenRequestForm.of("grant_type" -> identitychaining.IdentityChaining.JwtBearerGrantType)
+        TokenRequestForm.of("grant_type" -> GrantType.JwtBearer.value)
       )
       twice <- requestAccessToken(jwtBearerForm(grant(), "scope" -> "read", "scope" -> "write"))
     } yield {

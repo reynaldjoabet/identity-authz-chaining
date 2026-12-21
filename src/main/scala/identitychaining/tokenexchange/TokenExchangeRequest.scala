@@ -2,7 +2,6 @@ package identitychaining.tokenexchange
 
 import cats.syntax.all.*
 
-import identitychaining.IdentityChaining
 import identitychaining.model.*
 import identitychaining.oauth.*
 
@@ -24,9 +23,9 @@ private object TokenExchangeRequest {
       tokenType <- TokenTypeId.either(rawType).leftMap(e => OAuthError.invalidRequest(s"subject_token_type: $e"))
       requested <- form.optional("requested_token_type")
       _         <- Either.cond(
-        requested.forall(_ == IdentityChaining.JwtTokenType),
+        requested.forall(_ == TokenTypeId.Jwt),
         (),
-        OAuthError.invalidRequest(s"requested_token_type must be ${IdentityChaining.JwtTokenType}")
+        OAuthError.invalidRequest(s"requested_token_type must be ${TokenTypeId.Jwt}")
       )
       // Delegation (RFC 8693 section 1.1) is not part of RFC 10092; accepting an actor_token and ignoring it would hide
       // that from the client.

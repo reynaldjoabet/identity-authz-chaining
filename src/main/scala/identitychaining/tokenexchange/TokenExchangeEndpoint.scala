@@ -4,7 +4,6 @@ import cats.data.EitherT
 import cats.effect.Sync
 import cats.syntax.all.*
 
-import identitychaining.IdentityChaining
 import identitychaining.model.*
 import identitychaining.oauth.*
 
@@ -30,7 +29,7 @@ final class TokenExchangeEndpoint[F[_]: Sync](
 
   private type Result[A] = EitherT[F, OAuthError, A]
 
-  val grantType: String = IdentityChaining.TokenExchangeGrantType
+  val grantType: GrantType = GrantType.TokenExchange
 
   def handle(
       basic: Option[BasicCredentials],
@@ -78,7 +77,7 @@ final class TokenExchangeEndpoint[F[_]: Sync](
 
   private def checkGrantType(form: TokenRequestForm): Either[OAuthError, Unit] =
     form.required("grant_type").flatMap { g =>
-      Either.cond(g == grantType, (), OAuthError.unsupportedGrantType(s"unsupported grant_type $g"))
+      Either.cond(g == grantType.value, (), OAuthError.unsupportedGrantType(s"unsupported grant_type $g"))
     }
 
   private def requesterOf(

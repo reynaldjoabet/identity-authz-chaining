@@ -9,7 +9,7 @@ object Results {
 
   def errorOf[A](result: Either[OAuthError, A], code: String): OAuthError =
     result match {
-      case Left(e)  => assertEquals(e.error.value, code, e.description); e
+      case Left(e)  => assertEquals(e.error: String, code, e.description); e
       case Right(t) => fail(s"expected $code, got $t")
     }
 
@@ -20,6 +20,6 @@ object Results {
   def tokenOf[A](result: Either[OAuthError, A]): A =
     result match {
       case Right(t) => t
-      case Left(e)  => fail(s"expected a token, got ${e.error.value}: ${e.description}")
+      case Left(e)  => fail(s"expected a token, got ${e.error}: ${e.description.getOrElse("")}")
     }
 }

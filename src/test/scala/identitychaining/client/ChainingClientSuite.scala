@@ -23,7 +23,9 @@ class ChainingClientSuite extends CatsEffectSuite {
 
   private def client(cfg: ChainingClientConfig = config) = InMemoryNetwork().map(new ChainingClient[IO](cfg, _))
 
-  private def accessTokenOf(result: Either[ChainingClientError, TokenResponse.AccessToken]): TokenResponse.AccessToken =
+  private def accessTokenOf(
+      result: Either[ChainingClientError, TokenResponse.AccessToken]
+  ): TokenResponse.AccessToken =
     result.fold(e => fail(e.toString), identity)
 
   test("chain: discover B's AS, exchange at A, access token request at B (RFC 10092 section 2.1)") {
@@ -75,7 +77,7 @@ class ChainingClientSuite extends CatsEffectSuite {
       .flatMap(_.exchange(accessToken(), TokenTypeId.AccessToken, Some(bAsResource), None))
       .map { res =>
         assertEquals(
-          res.left.toOption.collect { case ChainingClientError.OAuth(s, e, _) => (s, e) },
+          res.left.toOption.collect { case ChainingClientError.OAuth(e) => (e.status, e.error: String) },
           Some((401, "invalid_client"))
         )
       }

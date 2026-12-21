@@ -6,7 +6,6 @@ import com.nimbusds.jwt.JWTClaimsSet
 import java.time.Instant
 import java.util.{Date, UUID}
 
-import identitychaining.IdentityChaining
 import identitychaining.tokenexchange.*
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
@@ -82,9 +81,9 @@ object DomainA {
   def tokenExchangeForm(token: SubjectToken, extra: (String, String)*): TokenRequestForm =
     TokenRequestForm.of(
       (List(
-        "grant_type"         -> IdentityChaining.TokenExchangeGrantType,
+        "grant_type"         -> GrantType.TokenExchange.value,
         "subject_token"      -> token.value,
-        "subject_token_type" -> IdentityChaining.AccessTokenType
+        "subject_token_type" -> TokenTypeId.AccessToken
       ) ++ extra)*
     )
 }

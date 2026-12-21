@@ -54,7 +54,7 @@ object AuthorizationServerRoutes {
   ): Either[String, HttpRoutes[F]] =
     for {
       _ <- Either.cond(handlers.nonEmpty, (), "no grant handler")
-      byType = handlers.map(h => h.grantType -> h).toMap
+      byType = handlers.map(h => h.grantType.value -> h).toMap
       _         <- Either.cond(byType.sizeIs == handlers.size, (), "two handlers for one grant_type")
       tokenPath <- pathOf(metadata.tokenEndpoint)
       jwksPath  <- metadata.jwksUri.traverse(pathOf)
@@ -126,12 +126,12 @@ object AuthorizationServerRoutes {
       .withContentType(`Content-Type`(mediaType))
 
   private def success[F[_]](t: TokenResponse): Response[F] =
-    json[F](Status.Ok, writeToArray(TokenResponseBodies.TokenBody.from(t)), MediaType.application.json)
+    json[F](Status.Ok, writeToArray(t), MediaType.application.json)
       .putHeaders(noStore)
 
   private def error[F[_]](e: OAuthError): Response[F] = {
     val status   = Status.fromInt(e.status).getOrElse(Status.BadRequest)
-    val response = json[F](status, writeToArray(TokenResponseBodies.ErrorBody.from(e)), MediaType.application.json)
+    val response = json[F](status, writeToArray(e), MediaType.application.json)
       .putHeaders(noStore)
     // RFC 9110 section 10.2.3: whole seconds, rounded up so the client never comes back early.
     val retried = e.retryAfter.fold(response) { d =>
