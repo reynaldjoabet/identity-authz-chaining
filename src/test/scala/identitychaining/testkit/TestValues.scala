@@ -55,8 +55,8 @@ object TestValues {
     ReplayGuard.inMemory[IO].map { replay =>
       valid(
         RegisteredClients.of[IO](
-          ClientAuthConfig(issuer, tokenEndpoint),
-          RegisteredClient(clientId, ClientCredential.Secret(clientSecret.hash)) :: extra.toList,
+          ClientAuthenticationConfig(issuer, tokenEndpoint),
+          RegisteredClient(clientId, RegisteredCredential.Secret(clientSecret.hash)) :: extra.toList,
           KeyResolver.static[IO],
           replay
         )
@@ -73,8 +73,9 @@ object TestValues {
     jwt.serialize()
   }
 
-  def claimsOf(token: IssuedToken): (JWSHeader, JWTClaimsSet) = {
-    val jwt = SignedJWT.parse(token.value)
+  /** The header and claims of a JWT in compact form. */
+  def claimsOf(compact: String): (JWSHeader, JWTClaimsSet) = {
+    val jwt = SignedJWT.parse(compact)
     (jwt.getHeader, jwt.getJWTClaimsSet)
   }
 }

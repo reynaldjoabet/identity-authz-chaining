@@ -6,6 +6,7 @@ import org.typelevel.log4cats.LoggerFactory
 import org.typelevel.log4cats.testing.TestingLoggerFactory
 
 import identitychaining.model.*
+import identitychaining.oauth.TokenResponse
 import identitychaining.testkit.DomainA.*
 import identitychaining.testkit.InMemoryNetwork
 import identitychaining.testkit.TestValues.*
@@ -22,14 +23,14 @@ class ChainingClientSuite extends CatsEffectSuite {
 
   private def client(cfg: ChainingClientConfig = config) = InMemoryNetwork().map(new ChainingClient[IO](cfg, _))
 
-  private def accessTokenOf(result: Either[ChainingClientError, AccessToken]): AccessToken =
+  private def accessTokenOf(result: Either[ChainingClientError, TokenResponse.AccessToken]): TokenResponse.AccessToken =
     result.fold(e => fail(e.toString), identity)
 
-  test("chain: discover B's AS, exchange at A, redeem at B (RFC 10092 section 2.1)") {
+  test("chain: discover B's AS, exchange at A, access token request at B (RFC 10092 section 2.1)") {
     client().flatMap(_.chain(accessToken(), InMemoryNetwork.api, Some(scopes("read")))).map { result =>
       val token = accessTokenOf(result)
       assertEquals(token.tokenType, "Bearer")
-      val claims = claimsOf(token.token)._2
+      val claims = claimsOf(token.accessToken.value)._2
       assertEquals(claims.getSubject, "a/johndoe@a.example")
       assertEquals(claims.getStringClaim("scope"), "read")
       assertEquals(claims.getAudience.get(0), InMemoryNetwork.api: String)
@@ -38,25 +39,28 @@ class ChainingClientSuite extends CatsEffectSuite {
 
   test("chain uses the static mapping before discovery (section 2.2, second option)") {
     val unpublished = valid(HttpsUrl.either("https://unpublished.b.example/"))
-    client(config.copy(staticPartners = Map(unpublished -> asB)))
+    client(config.copy(staticAuthorizationServers = Map(unpublished -> asB)))
       .flatMap(_.chain(accessToken(), unpublished))
       .map(r => assert(r.isRight, r))
   }
 
   test("chain sends nothing to a domain B the client has no credentials for") {
-    client(config.copy(partnerCredentials = Map.empty)).flatMap(_.chain(accessToken(), InMemoryNetwork.api)).map {
+    client(config.copy(domainBCredentials = Map.empty)).flatMap(_.chain(accessToken(), InMemoryNetwork.api)).map {
       case Left(ChainingClientError.NotConfigured(reason)) => assert(reason.contains("no credentials"), reason)
       case other                                           => fail(s"expected NotConfigured, got $other")
     }
   }
 
-  test("the single steps: discovery, exchange, redeem") {
+  test("the single steps: discovery, token exchange, access token request") {
     for {
       c       <- client()
       issuers <- c.discovery.authorizationServers(InMemoryNetwork.api)
       found   <- c.discovery.authorizationServer(bIssuer)
       grant   <- c.exchange(accessToken(), TokenTypeId.AccessToken, Some(bAsResource), None)
-      token   <- grant.fold(e => fail(e.toString), g => c.redeem(asB, g, resource = Some(bApi)))
+      token   <- grant.fold(
+        e => fail(e.toString),
+        g => c.requestAccessToken(asB, g.jwtAuthorizationGrant, resource = Some(bApi))
+      )
     } yield {
       assertEquals(issuers, Right(List(bIssuer)))
       assertEquals(found, Right(asB))
@@ -67,7 +71,7 @@ class ChainingClientSuite extends CatsEffectSuite {
 
   test("an OAuth error comes back as one") {
     val wrong = ClientCredentials.SecretBasic(clientId, valid(ClientSecret.either("wrong")))
-    client(config.copy(homeCredentials = wrong))
+    client(config.copy(domainACredentials = wrong))
       .flatMap(_.exchange(accessToken(), TokenTypeId.AccessToken, Some(bAsResource), None))
       .map { res =>
         assertEquals(

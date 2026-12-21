@@ -15,6 +15,9 @@ final case class Assertion private (value: String) derives CanEqual {
 object Assertion {
   private val CompactJws = "[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+".r
 
+  /** For JWTs this library has just signed. */
+  private[identitychaining] def signed(compact: String): Assertion = new Assertion(compact)
+
   def either(value: String): Either[String, Assertion] =
     Either.cond(CompactJws.matches(value), new Assertion(value), "Should be a signed JWT in compact form")
 }

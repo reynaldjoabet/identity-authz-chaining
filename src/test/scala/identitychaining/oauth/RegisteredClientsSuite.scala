@@ -19,15 +19,15 @@ class RegisteredClientsSuite extends CatsEffectSuite {
   private val postClient = ClientId("client-post")
   private val postSecret = valid(ClientSecret.either("Pc2Z7rH8kq1sV3x9mN4bW6"))
 
-  private def authenticator(config: ClientAuthConfig = ClientAuthConfig(aIssuer, aTokenEndpoint)) =
+  private def authenticator(config: ClientAuthenticationConfig = ClientAuthenticationConfig(aIssuer, aTokenEndpoint)) =
     ReplayGuard.inMemory[IO].map { replay =>
       valid(
         RegisteredClients.of[IO](
           config,
           List(
-            RegisteredClient(clientId, ClientCredential.Secret(clientSecret.hash)),
-            RegisteredClient(postClient, ClientCredential.Secret(postSecret.hash, allowPost = true)),
-            RegisteredClient(jwtClient, ClientCredential.PrivateKeyJwt(KeySource.Static(jwks(jwtKey))))
+            RegisteredClient(clientId, RegisteredCredential.Secret(clientSecret.hash)),
+            RegisteredClient(postClient, RegisteredCredential.Secret(postSecret.hash, allowPost = true)),
+            RegisteredClient(jwtClient, RegisteredCredential.PrivateKeyJwt(KeySource.Static(jwks(jwtKey))))
           ),
           KeyResolver.static[IO],
           replay
@@ -57,20 +57,20 @@ class RegisteredClientsSuite extends CatsEffectSuite {
     )
   }
 
-  private def jwtForm(a: String, extra: (String, String)*): Form =
-    Form.of(
+  private def jwtForm(a: String, extra: (String, String)*): TokenRequestForm =
+    TokenRequestForm.of(
       (List("client_assertion_type" -> IdentityChaining.JwtClientAssertionType, "client_assertion" -> a) ++ extra)*
     )
 
   test("client_secret_basic") {
     authenticator().flatMap { auth =>
       (
-        auth.authenticate(basic, Form.of()),
-        auth.authenticate(Some(BasicCredentials(clientId, "wrong")), Form.of()),
-        auth.authenticate(Some(BasicCredentials("nobody", clientSecret.value)), Form.of()),
-        auth.authenticate(basic, Form.of("client_id" -> "someone-else"))
+        auth.authenticate(basic, TokenRequestForm.of()),
+        auth.authenticate(Some(BasicCredentials(clientId, "wrong")), TokenRequestForm.of()),
+        auth.authenticate(Some(BasicCredentials("nobody", clientSecret.value)), TokenRequestForm.of()),
+        auth.authenticate(basic, TokenRequestForm.of("client_id" -> "someone-else"))
       ).tupled.map { case (ok, wrong, unknown, mismatch) =>
-        assertEquals(ok, Right(Some(AuthenticatedClient(clientId, ClientAuthMethod.SecretBasic))))
+        assertEquals(ok, Right(Some(AuthenticatedClient(clientId, TokenEndpointAuthMethod.SecretBasic))))
         // The same answer whether or not the client exists.
         assertEquals(wrong.leftMap(_.description), unknown.leftMap(_.description))
         assert(wrong.left.exists(e => e.status == 401 && e.basicChallenge))
@@ -82,10 +82,10 @@ class RegisteredClientsSuite extends CatsEffectSuite {
   test("client_secret_post only where allowed") {
     authenticator().flatMap { auth =>
       (
-        auth.authenticate(None, Form.of("client_id" -> postClient, "client_secret" -> postSecret.value)),
-        auth.authenticate(None, Form.of("client_id" -> clientId, "client_secret" -> clientSecret.value))
+        auth.authenticate(None, TokenRequestForm.of("client_id" -> postClient, "client_secret" -> postSecret.value)),
+        auth.authenticate(None, TokenRequestForm.of("client_id" -> clientId, "client_secret" -> clientSecret.value))
       ).tupled.map { case (allowed, refused) =>
-        assertEquals(allowed.map(_.map(_.method)), Right(Some(ClientAuthMethod.SecretPost)))
+        assertEquals(allowed.map(_.map(_.method)), Right(Some(TokenEndpointAuthMethod.SecretPost)))
         assert(refused.left.exists(_.error == OAuthErrorCode.InvalidClient))
       }
     }
@@ -94,8 +94,8 @@ class RegisteredClientsSuite extends CatsEffectSuite {
   test("no credentials is not an error here; two methods are (RFC 6749 section 2.3)") {
     authenticator().flatMap { auth =>
       (
-        auth.authenticate(None, Form.of("client_id" -> clientId)),
-        auth.authenticate(basic, Form.of("client_secret" -> clientSecret.value))
+        auth.authenticate(None, TokenRequestForm.of("client_id" -> clientId)),
+        auth.authenticate(basic, TokenRequestForm.of("client_secret" -> clientSecret.value))
       ).tupled.map { case (none, two) =>
         assertEquals(none, Right(None))
         assert(two.left.exists(_.error == OAuthErrorCode.InvalidRequest))
@@ -107,7 +107,7 @@ class RegisteredClientsSuite extends CatsEffectSuite {
     val a = assertion()
     authenticator().flatMap { auth =>
       (auth.authenticate(None, jwtForm(a)), auth.authenticate(None, jwtForm(a))).tupled.map { case (ok, again) =>
-        assertEquals(ok, Right(Some(AuthenticatedClient(jwtClient, ClientAuthMethod.PrivateKeyJwt))))
+        assertEquals(ok, Right(Some(AuthenticatedClient(jwtClient, TokenEndpointAuthMethod.PrivateKeyJwt))))
         assert(again.left.exists(_.error == OAuthErrorCode.InvalidClient))
       }
     }
@@ -141,7 +141,7 @@ class RegisteredClientsSuite extends CatsEffectSuite {
   }
 
   test("the token endpoint as aud, if configured") {
-    authenticator(ClientAuthConfig(aIssuer, aTokenEndpoint, acceptTokenEndpointAudience = true))
+    authenticator(ClientAuthenticationConfig(aIssuer, aTokenEndpoint, acceptTokenEndpointAudience = true))
       .flatMap(_.authenticate(None, jwtForm(assertion(aud = aTokenEndpoint))))
       .map(r => assert(r.exists(_.isDefined), r))
   }
@@ -150,17 +150,21 @@ class RegisteredClientsSuite extends CatsEffectSuite {
     authenticator().map { auth =>
       assertEquals(
         auth.methods,
-        List(ClientAuthMethod.SecretBasic, ClientAuthMethod.SecretPost, ClientAuthMethod.PrivateKeyJwt)
+        List(
+          TokenEndpointAuthMethod.SecretBasic,
+          TokenEndpointAuthMethod.SecretPost,
+          TokenEndpointAuthMethod.PrivateKeyJwt
+        )
       )
     }
   }
 
   test("a client id registered twice is refused") {
     ReplayGuard.inMemory[IO].map { replay =>
-      val c = RegisteredClient(clientId, ClientCredential.Secret(clientSecret.hash))
+      val c = RegisteredClient(clientId, RegisteredCredential.Secret(clientSecret.hash))
       assert(
         RegisteredClients
-          .of[IO](ClientAuthConfig(aIssuer, aTokenEndpoint), List(c, c), KeyResolver.static[IO], replay)
+          .of[IO](ClientAuthenticationConfig(aIssuer, aTokenEndpoint), List(c, c), KeyResolver.static[IO], replay)
           .isLeft
       )
     }

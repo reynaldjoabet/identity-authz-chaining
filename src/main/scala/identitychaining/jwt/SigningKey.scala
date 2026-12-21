@@ -7,7 +7,7 @@ import com.nimbusds.jose.{JOSEObjectType, JWSAlgorithm, JWSHeader, JWSSigner}
 import com.nimbusds.jwt.{JWTClaimsSet, SignedJWT}
 import scala.util.Try
 
-import identitychaining.model.{IssuedToken, VerificationKeys}
+import identitychaining.model.VerificationKeys
 
 /** A private key this AS signs with: EC (ES256/384/512) or RSA (RS256, at least 2048 bits). It must have a `kid`, so
   * that verifiers can pick the key from a set.
@@ -19,11 +19,11 @@ final class SigningKey private (val jwk: JWK, val algorithm: JWSAlgorithm, signe
   /** The public half, for a JWK Set others fetch. */
   def publicJwk: JWK = jwk.toPublicJWK
 
-  /** Signs and serializes. The signer is thread-safe. */
-  def sign(typ: JOSEObjectType, claims: JWTClaimsSet): IssuedToken = {
+  /** Signs and serializes, in compact form. The signer is thread-safe. */
+  def sign(typ: JOSEObjectType, claims: JWTClaimsSet): String = {
     val jwt = new SignedJWT(new JWSHeader.Builder(algorithm).`type`(typ).keyID(keyId).build(), claims)
     jwt.sign(signer)
-    IssuedToken.signed(jwt.serialize())
+    jwt.serialize()
   }
 
   override def toString: String = s"SigningKey($keyId, $algorithm)"

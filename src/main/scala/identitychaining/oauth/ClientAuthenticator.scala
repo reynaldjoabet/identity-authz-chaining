@@ -8,22 +8,28 @@ trait ClientAuthenticator[F[_]] {
   /** Right(None) if the request carries no client credentials at all (a public client, or one that sent only
     * `client_id`): the endpoint decides whether that is allowed.
     */
-  def authenticate(basic: Option[BasicCredentials], form: Form): F[Either[OAuthError, Option[AuthenticatedClient]]]
+  def authenticate(
+      basic: Option[BasicCredentials],
+      form: TokenRequestForm
+  ): F[Either[OAuthError, Option[AuthenticatedClient]]]
 
   /** The `token_endpoint_auth_methods_supported` to publish. */
-  def methods: List[ClientAuthMethod]
+  def methods: List[TokenEndpointAuthMethod]
 }
 
 object ClientAuthenticator {
 
   /** For an AS that authenticates no client: any credentials sent are an error, never silently ignored. */
   def none[F[_]: Sync]: ClientAuthenticator[F] = new ClientAuthenticator[F] {
-    def authenticate(basic: Option[BasicCredentials], form: Form): F[Either[OAuthError, Option[AuthenticatedClient]]] =
+    def authenticate(
+        basic: Option[BasicCredentials],
+        form: TokenRequestForm
+    ): F[Either[OAuthError, Option[AuthenticatedClient]]] =
       Sync[F].pure {
         if (basic.isDefined || form.has("client_secret") || form.has("client_assertion"))
           Left(OAuthError.invalidClient("this endpoint does not authenticate clients", basic.isDefined))
         else Right(None)
       }
-    def methods: List[ClientAuthMethod] = Nil
+    def methods: List[TokenEndpointAuthMethod] = Nil
   }
 }

@@ -33,26 +33,27 @@ and iron. Each file holds one type and its companion; a refined type's iron cons
 
 | Part | Where | What it does |
 |---|---|---|
-| Token exchange endpoint | `exchange.TokenExchangeEndpoint` | AS of domain A (section 2.3): authenticates the client, checks the `subject_token` and that this client may use it (5.3), resolves `resource` or `audience` to one partner domain, narrows the scope, signs the JWT grant |
-| Subject tokens | `exchange.SelfIssuedAccessTokens` | Accepts RFC 9068 access tokens A's AS issued itself; `SubjectTokenValidator` is pluggable for other kinds |
-| JWT grant | `exchange.JwtGrantIssuer` | `iss`, `sub`, one `aud` for B's AS, `iat`, `exp` (60 s, never past the `subject_token`), `jti`, `scope`, `client_id` (RFC 8693 4.3), transcribed claims |
-| Grant validator | `redemption.GrantValidator` | AS of domain B (section 2.4.2): the RFC 7523 section 3 checks, `typ`, algorithm, single `aud`, lifetime, single use by `jti` |
-| Token endpoint for the grant | `redemption.RedemptionEndpoint` | Authenticates the client (5.5), validates the grant, maps the subject (MUST deny if unknown), applies policy, issues an access token with no refresh token (5.4) |
-| Trusted domains | `redemption.TrustedDomains`, `keys.KeyResolver` | Keys entered by hand or fetched from `jwks_uri` through RFC 8414 or OIDC metadata, cached, throttled, kept through outages |
-| Claims transcription | `exchange.GrantTranscription`, `redemption.SubjectMapper`, `redemption.AccessPolicy` | Subject mapping, claim filtering and scope narrowing (section 2.5), on both sides |
+| Token exchange endpoint | `tokenexchange.TokenExchangeEndpoint` | AS of domain A (section 2.3): authenticates the client, checks the `subject_token` and that this client may use it (5.3), resolves `resource` or `audience` to one target domain, narrows the scope, signs the JWT authorization grant |
+| Subject tokens | `tokenexchange.SelfIssuedAccessTokenValidator` | Accepts RFC 9068 access tokens A's AS issued itself; `SubjectTokenValidator` is pluggable for other kinds |
+| JWT authorization grant | `tokenexchange.JwtAuthorizationGrantIssuer` | `iss`, `sub`, one `aud` for B's AS, `iat`, `exp` (60 s, never past the `subject_token`), `jti`, `scope`, `client_id` (RFC 8693 4.3), transcribed claims |
+| Grant validation | `jwtgrant.JwtAuthorizationGrantValidator` | AS of domain B (section 2.4.2): the RFC 7523 section 3 checks, `typ`, algorithm, single `aud`, lifetime, single use by `jti` |
+| Access token request with the grant | `jwtgrant.JwtAuthorizationGrantEndpoint` | Authenticates the client (5.5), validates the grant, maps the subject (MUST deny if unknown), applies policy, issues an access token with no refresh token (5.4) |
+| Trusted domains | `jwtgrant.TrustedDomains`, `keys.KeyResolver` | Keys entered by hand or fetched from `jwks_uri` through RFC 8414 or OIDC metadata, cached, throttled, kept through outages |
+| Claims transcription | `tokenexchange.ClaimsTranscription`, `jwtgrant.SubjectTranscription`, `jwtgrant.AuthorizationPolicy` | Subject mapping, claim filtering and scope narrowing (section 2.5), on both sides |
 | Client authentication | `oauth.RegisteredClients` | `client_secret_basic`, `client_secret_post`, `private_key_jwt` (with RFC 10070's `aud`) |
+| Token responses | `oauth.TokenResponse` (`TokenExchange`, `AccessToken`) | RFC 8693 section 2.2.1 (the grant, `issued_token_type` JWT, `token_type` `N_A`) and RFC 6749 section 5.1 (the access token, no refresh token); the endpoints return them and the client receives them |
 | Metadata | `metadata.AuthorizationServerMetadata` | RFC 8414, with `identity_chaining_requested_token_types_supported` (section 3) on A's AS |
 | http4s routes | `http.AuthorizationServerRoutes` | Token endpoint (dispatch by `grant_type`), metadata and JWK Set, at the URLs the metadata advertises |
-| Client | `client.ChainingClient`, `client.ChainingClientConfig` | Configured once with the home AS (domain A), its credentials and the credentials for each domain B; `chain` finds B's AS (static mapping, then RFC 9728), exchanges at A and redeems at B. `exchange` and `redeem` are the single steps |
+| Client | `client.ChainingClient`, `client.ChainingClientConfig` | Configured once with domain A's AS, its credentials and the credentials for each domain B; `chain` finds B's AS (static mapping, then RFC 9728), exchanges the token at A and presents the JWT authorization grant at B. `exchange` and `requestAccessToken` are the single steps |
 | Discovery | `client.Discovery` | RFC 9728 protected resource metadata and RFC 8414 AS metadata, giving a `RemoteAuthorizationServer` |
-| Outgoing HTTP | `http.EmberClients` | The http4s Ember client used by `ChainingClient.ember`, `Discovery.ember` and `KeyResolver.ember`: per-request timeout, connection pool, no redirects. Both also take any http4s `Client` |
+| Outgoing HTTP | `http.EmberClients` | The http4s Ember client used by `ChainingClient.ember`, `Discovery.ember` and `KeyResolver.ember`: per-request timeout, connection pool, no redirects. All three also take any http4s `Client` |
 
 ### Choices on what the RFC leaves open
 
 | Open point | Choice here |
 |---|---|
 | How B's AS learns A's keys (2.1) | Either: `KeySource.Static` or `KeySource.Remote` (JWK Set URL, or `jwks_uri` from A's metadata) |
-| The grant's `typ` | None defined by the RFC, so `JWT` by default; B refuses every explicit type unless configured (`ExpectedType`), so an access token, a WAG or an ID-JAG is never taken for the grant |
+| The grant's `typ` | None defined by the RFC, so `JWT` by default; B refuses every explicit type unless configured (`ExpectedJwtType`), so an access token, a WAG or an ID-JAG is never taken for the grant |
 | `jti` and replay (5.5) | A always sends a `jti`; B requires one by default and accepts each once (`ReplayGuard.inMemory`, one per instance) |
 | Lifetimes | Grant 60 s, access token 5 minutes, both configurable |
 | Client authentication | Required at both ASes by default (5.1, 5.3, 5.5) |

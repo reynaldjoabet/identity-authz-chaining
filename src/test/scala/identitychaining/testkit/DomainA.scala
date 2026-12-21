@@ -7,18 +7,18 @@ import java.time.Instant
 import java.util.{Date, UUID}
 
 import identitychaining.IdentityChaining
-import identitychaining.exchange.*
+import identitychaining.tokenexchange.*
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
 import identitychaining.oauth.*
 import identitychaining.testkit.TestValues.*
 
-/** The AS of domain A, wired as in production, with `client-a` registered and domain B as its partner. */
+/** The AS of domain A, wired as in production, with `client-a` registered and domain B as its target. */
 object DomainA {
 
-  val exchangeConfig: TokenExchangeConfig = TokenExchangeConfig(aIssuer, aTokenEndpoint)
+  val tokenExchangeConfig: TokenExchangeConfig = TokenExchangeConfig(aIssuer, aTokenEndpoint)
 
-  val partnerB: PartnerDomain = PartnerDomain(
+  val targetB: TargetDomain = TargetDomain(
     domainB,
     bIssuer,
     resources = Set(bAsResource),
@@ -26,25 +26,25 @@ object DomainA {
     forwardClaims = Set(ExtraClaimName("email"))
   )
 
-  def exchangeEndpoint(
-      config: TokenExchangeConfig = exchangeConfig,
-      partners: List[PartnerDomain] = List(partnerB),
-      transcription: GrantTranscription[IO] = GrantTranscription.forwardConfigured[IO],
+  def tokenExchangeEndpoint(
+      config: TokenExchangeConfig = tokenExchangeConfig,
+      targets: List[TargetDomain] = List(targetB),
+      transcription: ClaimsTranscription[IO] = ClaimsTranscription.forwardConfigured[IO],
       requireSameClient: Boolean = true
   ): IO[TokenExchangeEndpoint[IO]] =
     clientsAt(aIssuer, aTokenEndpoint).map { clients =>
       new TokenExchangeEndpoint[IO](
         config,
         clients,
-        valid(PartnerDomains.of(partners)),
-        new SelfIssuedAccessTokens[IO](
+        valid(TargetDomains.of(targets)),
+        new SelfIssuedAccessTokenValidator[IO](
           aIssuer,
           KeySource.Static(jwks(aKey)),
           KeyResolver.static[IO],
           requireSameClient = requireSameClient
         ),
         transcription,
-        new JwtGrantIssuer[IO](config, signingKey(aKey))
+        new JwtAuthorizationGrantIssuer[IO](config, signingKey(aKey))
       )
     }
 
@@ -79,8 +79,8 @@ object DomainA {
       )
     )
 
-  def exchangeForm(token: SubjectToken, extra: (String, String)*): Form =
-    Form.of(
+  def tokenExchangeForm(token: SubjectToken, extra: (String, String)*): TokenRequestForm =
+    TokenRequestForm.of(
       (List(
         "grant_type"         -> IdentityChaining.TokenExchangeGrantType,
         "subject_token"      -> token.value,

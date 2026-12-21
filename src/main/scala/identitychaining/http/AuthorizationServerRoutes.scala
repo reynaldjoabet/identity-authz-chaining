@@ -47,7 +47,7 @@ object AuthorizationServerRoutes {
     *   the largest token request body read; a larger one is refused with 413 before it is read in full
     */
   def apply[F[_]: Concurrent](
-      handlers: List[GrantHandler[F]],
+      handlers: List[GrantTypeHandler[F, ? <: TokenResponse]],
       metadata: AuthorizationServerMetadata,
       jwks: Option[JWKSet] = None,
       maxBodyBytes: ByteLimit = ByteLimit(64 * 1024)
@@ -83,7 +83,7 @@ object AuthorizationServerRoutes {
 
   private def token[F[_]: Concurrent](
       req: Request[F],
-      handlers: Map[String, GrantHandler[F]],
+      handlers: Map[String, GrantTypeHandler[F, ? <: TokenResponse]],
       maxBodyBytes: Int
   ): F[Response[F]] =
     // RFC 6749 section 3.2: the parameters are sent as application/x-www-form-urlencoded.
@@ -101,7 +101,7 @@ object AuthorizationServerRoutes {
               UrlForm.decodeString(charset)(new String(bytes, charset.nioCharset)) match {
                 case Left(_)    => error[F](OAuthError.invalidRequest("body is not a valid form")).pure[F]
                 case Right(raw) =>
-                  val form = Form(raw.values.view.mapValues(_.toList).toMap)
+                  val form = TokenRequestForm(raw.values.view.mapValues(_.toList).toMap)
                   form.required("grant_type").flatMap { g =>
                     handlers.get(g).toRight(OAuthError.unsupportedGrantType(s"unsupported grant_type $g"))
                   } match {
@@ -126,12 +126,12 @@ object AuthorizationServerRoutes {
       .withContentType(`Content-Type`(mediaType))
 
   private def success[F[_]](t: TokenResponse): Response[F] =
-    json[F](Status.Ok, writeToArray(TokenEndpointBodies.TokenBody.from(t)), MediaType.application.json)
+    json[F](Status.Ok, writeToArray(TokenResponseBodies.TokenBody.from(t)), MediaType.application.json)
       .putHeaders(noStore)
 
   private def error[F[_]](e: OAuthError): Response[F] = {
     val status   = Status.fromInt(e.status).getOrElse(Status.BadRequest)
-    val response = json[F](status, writeToArray(TokenEndpointBodies.ErrorBody.from(e)), MediaType.application.json)
+    val response = json[F](status, writeToArray(TokenResponseBodies.ErrorBody.from(e)), MediaType.application.json)
       .putHeaders(noStore)
     // RFC 9110 section 10.2.3: whole seconds, rounded up so the client never comes back early.
     val retried = e.retryAfter.fold(response) { d =>

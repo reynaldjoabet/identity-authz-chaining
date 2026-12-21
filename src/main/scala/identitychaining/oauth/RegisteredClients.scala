@@ -7,7 +7,7 @@ import com.nimbusds.jwt.{JWTClaimsSet, SignedJWT}
 import java.time.Instant
 
 import identitychaining.IdentityChaining
-import identitychaining.jwt.{ExpectedType, Jose}
+import identitychaining.jwt.{ExpectedJwtType, Jose}
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
 
@@ -17,7 +17,7 @@ import identitychaining.model.*
   * A client MUST NOT use more than one method in a request (RFC 6749 section 2.3).
   */
 final class RegisteredClients[F[_]: Sync](
-    config: ClientAuthConfig,
+    config: ClientAuthenticationConfig,
     clients: Map[ClientId, RegisteredClient],
     keys: KeyResolver[F],
     replay: ReplayGuard[F]
@@ -25,23 +25,28 @@ final class RegisteredClients[F[_]: Sync](
 
   private type Result[A] = EitherT[F, OAuthError, A]
 
-  def methods: List[ClientAuthMethod] = {
+  def methods: List[TokenEndpointAuthMethod] = {
     val used = clients.values.toList.flatMap(_.credential match {
-      case ClientCredential.Secret(_, post) =>
-        ClientAuthMethod.SecretBasic :: (if (post) List(ClientAuthMethod.SecretPost) else Nil)
-      case ClientCredential.PrivateKeyJwt(_) => List(ClientAuthMethod.PrivateKeyJwt)
+      case RegisteredCredential.Secret(_, post) =>
+        TokenEndpointAuthMethod.SecretBasic :: (if (post) List(TokenEndpointAuthMethod.SecretPost) else Nil)
+      case RegisteredCredential.PrivateKeyJwt(_) => List(TokenEndpointAuthMethod.PrivateKeyJwt)
     })
-    ClientAuthMethod.values.toList.filter(used.contains)
+    TokenEndpointAuthMethod.values.toList.filter(used.contains)
   }
 
-  def authenticate(basic: Option[BasicCredentials], form: Form): F[Either[OAuthError, Option[AuthenticatedClient]]] = {
+  def authenticate(
+      basic: Option[BasicCredentials],
+      form: TokenRequestForm
+  ): F[Either[OAuthError, Option[AuthenticatedClient]]] = {
     val usedBasic = basic.isDefined
     def failed    = OAuthError.invalidClient("client authentication failed", usedBasic)
 
     val presented = List(
-      basic.map(_ => ClientAuthMethod.SecretBasic),
-      Option.when(form.has("client_secret"))(ClientAuthMethod.SecretPost),
-      Option.when(form.has("client_assertion") || form.has("client_assertion_type"))(ClientAuthMethod.PrivateKeyJwt)
+      basic.map(_ => TokenEndpointAuthMethod.SecretBasic),
+      Option.when(form.has("client_secret"))(TokenEndpointAuthMethod.SecretPost),
+      Option.when(form.has("client_assertion") || form.has("client_assertion_type"))(
+        TokenEndpointAuthMethod.PrivateKeyJwt
+      )
     ).flatten
 
     val flow: Result[Option[AuthenticatedClient]] = for {
@@ -54,9 +59,9 @@ final class RegisteredClients[F[_]: Sync](
           )
         case method :: Nil =>
           val checked: Result[AuthenticatedClient] = method match {
-            case ClientAuthMethod.SecretBasic   => EitherT.fromEither[F](secretBasic(basic, formId, failed))
-            case ClientAuthMethod.SecretPost    => EitherT.fromEither[F](secretPost(form, formId, failed))
-            case ClientAuthMethod.PrivateKeyJwt => privateKeyJwt(form, formId, failed)
+            case TokenEndpointAuthMethod.SecretBasic   => EitherT.fromEither[F](secretBasic(basic, formId, failed))
+            case TokenEndpointAuthMethod.SecretPost    => EitherT.fromEither[F](secretPost(form, formId, failed))
+            case TokenEndpointAuthMethod.PrivateKeyJwt => privateKeyJwt(form, formId, failed)
           }
           checked.map(Option(_))
       }
@@ -77,10 +82,10 @@ final class RegisteredClients[F[_]: Sync](
         OAuthError.invalidRequest("client_id differs from the Authorization header")
       )
       _ <- checkSecret(creds.username, creds.password, viaPost = false, failed)
-    } yield AuthenticatedClient(ClientId.assume(creds.username), ClientAuthMethod.SecretBasic)
+    } yield AuthenticatedClient(ClientId.assume(creds.username), TokenEndpointAuthMethod.SecretBasic)
 
   private def secretPost(
-      form: Form,
+      form: TokenRequestForm,
       formId: Option[String],
       failed: OAuthError
   ): Either[OAuthError, AuthenticatedClient] =
@@ -88,18 +93,23 @@ final class RegisteredClients[F[_]: Sync](
       id     <- formId.toRight(OAuthError.invalidRequest("client_secret needs client_id"))
       secret <- form.required("client_secret")
       _      <- checkSecret(id, secret, viaPost = true, failed)
-    } yield AuthenticatedClient(ClientId.assume(id), ClientAuthMethod.SecretPost)
+    } yield AuthenticatedClient(ClientId.assume(id), TokenEndpointAuthMethod.SecretPost)
 
   /** The id is only used once it names a registered client, so `assume` above is safe. */
   private def checkSecret(id: String, secret: String, viaPost: Boolean, failed: OAuthError): Either[OAuthError, Unit] =
     (ClientId.option(id).flatMap(clients.get).map(_.credential), ClientSecret.either(secret).toOption) match {
-      case (Some(ClientCredential.Secret(hash, allowPost)), Some(s)) if (!viaPost || allowPost) && hash.matches(s) =>
+      case (Some(RegisteredCredential.Secret(hash, allowPost)), Some(s))
+          if (!viaPost || allowPost) && hash.matches(s) =>
         Right(())
       case _ => Left(failed)
     }
 
   /** RFC 7523 section 3 for client assertions, with RFC 7521 section 4.2 and RFC 10070. */
-  private def privateKeyJwt(form: Form, formId: Option[String], failed: OAuthError): Result[AuthenticatedClient] =
+  private def privateKeyJwt(
+      form: TokenRequestForm,
+      formId: Option[String],
+      failed: OAuthError
+  ): Result[AuthenticatedClient] =
     for {
       now  <- EitherT.liftF(Clock[F].realTimeInstant)
       kind <- EitherT.fromEither[F](form.required("client_assertion_type"))
@@ -112,8 +122,8 @@ final class RegisteredClients[F[_]: Sync](
       (jwt, c)   <- EitherT.fromEither[F](Jose.parse(raw, config.maxAssertionBytes).leftMap(_ => failed))
       registered <- EitherT.fromEither[F](clientOf(c, formId, failed))
       source     <- EitherT.fromEither[F](registered.credential match {
-        case ClientCredential.PrivateKeyJwt(source) => Right(source)
-        case ClientCredential.Secret(_, _)          => Left(failed)
+        case RegisteredCredential.PrivateKeyJwt(source) => Right(source)
+        case RegisteredCredential.Secret(_, _)          => Left(failed)
       })
       _          <- EitherT.cond[F](ClientAssertionType.accepts(jwt.getHeader), (), failed)
       _          <- EitherT.cond[F](config.allowedAlgorithms.contains(jwt.getHeader.getAlgorithm), (), failed)
@@ -123,7 +133,7 @@ final class RegisteredClients[F[_]: Sync](
         replay.firstUse(s"client:${registered.id}", jti, exp.plusMillis(config.clockSkew.toMillis), now)
       )
       _ <- EitherT.cond[F](fresh, (), failed)
-    } yield AuthenticatedClient(registered.id, ClientAuthMethod.PrivateKeyJwt)
+    } yield AuthenticatedClient(registered.id, TokenEndpointAuthMethod.PrivateKeyJwt)
 
   /** `iss` and `sub` MUST both be the client id, and `client_id`, if sent, the same (RFC 7523 section 3, RFC 7521
     * section 4.2).
@@ -179,9 +189,9 @@ final class RegisteredClients[F[_]: Sync](
 
   /** RFC 10070 gives client assertions the type `client-authentication+jwt`; older clients send none or `JWT`. */
   private object ClientAssertionType {
-    private val explicit                                      = ExpectedType.Explicit("client-authentication+jwt")
+    private val explicit                                      = ExpectedJwtType.Explicit("client-authentication+jwt")
     def accepts(header: com.nimbusds.jose.JWSHeader): Boolean =
-      explicit.accepts(header) || ExpectedType.Untyped.accepts(header)
+      explicit.accepts(header) || ExpectedJwtType.Untyped.accepts(header)
   }
 }
 
@@ -189,7 +199,7 @@ object RegisteredClients {
 
   /** Refuses two registrations with the same id. */
   def of[F[_]: Sync](
-      config: ClientAuthConfig,
+      config: ClientAuthenticationConfig,
       clients: List[RegisteredClient],
       keys: KeyResolver[F],
       replay: ReplayGuard[F]

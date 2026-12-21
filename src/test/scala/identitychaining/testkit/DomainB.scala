@@ -11,31 +11,31 @@ import identitychaining.IdentityChaining
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
 import identitychaining.oauth.*
-import identitychaining.redemption.*
+import identitychaining.jwtgrant.*
 import identitychaining.testkit.TestValues.*
 
 /** The AS of domain B, wired as in production, trusting domain A and with `client-a` registered. */
 object DomainB {
 
-  val redemptionConfig: RedemptionConfig = RedemptionConfig(bIssuer, bTokenEndpoint)
+  val jwtAuthorizationGrantConfig: JwtAuthorizationGrantConfig = JwtAuthorizationGrantConfig(bIssuer, bTokenEndpoint)
 
   val trustedA: TrustedDomain =
     TrustedDomain(domainA, aIssuer, KeySource.Static(jwks(aKey)), copyClaims = Set(ExtraClaimName("email")))
 
-  def redemptionEndpoint(
-      config: RedemptionConfig = redemptionConfig,
+  def jwtAuthorizationGrantEndpoint(
+      config: JwtAuthorizationGrantConfig = jwtAuthorizationGrantConfig,
       domains: List[TrustedDomain] = List(trustedA),
-      subjects: SubjectMapper[IO] = SubjectMapper.namespaced[IO],
+      subjects: SubjectTranscription[IO] = SubjectTranscription.namespaced[IO],
       keys: KeyResolver[IO] = KeyResolver.static[IO]
-  ): IO[RedemptionEndpoint[IO]] =
+  ): IO[JwtAuthorizationGrantEndpoint[IO]] =
     (clientsAt(bIssuer, bTokenEndpoint), ReplayGuard.inMemory[IO]).mapN { (clients, replay) =>
       (
-        new RedemptionEndpoint[IO](
+        new JwtAuthorizationGrantEndpoint[IO](
           config,
           clients,
-          new GrantValidator[IO](config, valid(TrustedDomains.of(domains)), keys, replay),
+          new JwtAuthorizationGrantValidator[IO](config, valid(TrustedDomains.of(domains)), keys, replay),
           subjects,
-          AccessPolicy.domainLimits[IO],
+          AuthorizationPolicy.domainLimits[IO],
           new JwtAccessTokenIssuer[IO](config, signingKey(bKey))
         )
       )
@@ -54,6 +54,6 @@ object DomainB {
   def grant(claims: JWTClaimsSet = grantClaims().build(), key: ECKey = aKey, typ: Option[String] = None): String =
     sign(key, typ, claims)
 
-  def redeemForm(assertion: String, extra: (String, String)*): Form =
-    Form.of((List("grant_type" -> IdentityChaining.JwtBearerGrantType, "assertion" -> assertion) ++ extra)*)
+  def jwtBearerForm(assertion: String, extra: (String, String)*): TokenRequestForm =
+    TokenRequestForm.of((List("grant_type" -> IdentityChaining.JwtBearerGrantType, "assertion" -> assertion) ++ extra)*)
 }

@@ -6,15 +6,15 @@ import identitychaining.model.*
 
 /** Settings of a client in domain A that chains to other domains.
   *
-  * @param home
+  * @param domainA
   *   domain A's AS: where the client exchanges its token for a JWT grant
-  * @param homeCredentials
-  *   how the client authenticates to `home`
-  * @param partnerCredentials
+  * @param domainACredentials
+  *   how the client authenticates to `domainA`
+  * @param domainBCredentials
   *   how the client authenticates to each domain B's AS, by issuer. A domain B with no entry is refused before any
   *   request is made, so a grant is never sent where the client has no registration. Use
   *   [[ClientCredentials.Anonymous]] for an AS that does not authenticate clients.
-  * @param staticPartners
+  * @param staticAuthorizationServers
   *   domain B's AS per resource, for resources that publish no RFC 9728 metadata (RFC 10092 section 2.2, second
   *   option). Resources not listed are discovered.
   * @param subjectTokenType
@@ -27,10 +27,10 @@ import identitychaining.model.*
   *   how long a `private_key_jwt` client assertion is valid
   */
 final case class ChainingClientConfig(
-    home: RemoteAuthorizationServer,
-    homeCredentials: ClientCredentials,
-    partnerCredentials: Map[IssuerId, ClientCredentials],
-    staticPartners: Map[HttpsUrl, RemoteAuthorizationServer] = Map.empty,
+    domainA: RemoteAuthorizationServer,
+    domainACredentials: ClientCredentials,
+    domainBCredentials: Map[IssuerId, ClientCredentials],
+    staticAuthorizationServers: Map[HttpsUrl, RemoteAuthorizationServer] = Map.empty,
     subjectTokenType: TokenTypeId = TokenTypeId.AccessToken,
     maxBodyBytes: ByteLimit = ByteLimit(256 * 1024),
     timeout: PositiveDuration = PositiveDuration(10, SECONDS),

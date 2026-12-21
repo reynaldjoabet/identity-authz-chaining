@@ -5,7 +5,7 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.*
 
 import identitychaining.IdentityChaining
 import identitychaining.model.*
-import identitychaining.oauth.{ClientAuthMethod, ClientAuthenticator, GrantHandler}
+import identitychaining.oauth.{TokenEndpointAuthMethod, ClientAuthenticator, GrantTypeHandler}
 
 /** Authorization server metadata (RFC 8414 section 2) for an AS of either domain, or of both.
   *
@@ -35,7 +35,7 @@ object AuthorizationServerMetadata {
   def of[F[_]](
       issuer: IssuerId,
       tokenEndpoint: HttpsUrl,
-      handlers: List[GrantHandler[F]],
+      handlers: List[GrantTypeHandler[F, ?]],
       clients: ClientAuthenticator[F],
       jwksUri: Option[HttpsUrl] = None,
       clientAssertionAlgorithms: AllowedAlgorithms = AllowedAlgorithms.all
@@ -48,7 +48,7 @@ object AuthorizationServerMetadata {
       jwksUri = jwksUri.map(u => u: String),
       grantTypesSupported = grantTypes,
       tokenEndpointAuthMethodsSupported = Option.when(methods.nonEmpty)(methods.map(_.value)),
-      tokenEndpointAuthSigningAlgValuesSupported = Option.when(methods.contains(ClientAuthMethod.PrivateKeyJwt))(
+      tokenEndpointAuthSigningAlgValuesSupported = Option.when(methods.contains(TokenEndpointAuthMethod.PrivateKeyJwt))(
         clientAssertionAlgorithms.toList.map(_.getName).sorted
       ),
       identityChainingRequestedTokenTypesSupported = Option.when(

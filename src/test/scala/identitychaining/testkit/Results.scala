@@ -7,17 +7,17 @@ import identitychaining.oauth.*
 /** Assertions on token endpoint results. */
 object Results {
 
-  def errorOf(result: Either[OAuthError, TokenResponse], code: String): OAuthError =
+  def errorOf[A](result: Either[OAuthError, A], code: String): OAuthError =
     result match {
       case Left(e)  => assertEquals(e.error.value, code, e.description); e
-      case Right(t) => fail(s"expected $code, got a token with scope ${t.scope}")
+      case Right(t) => fail(s"expected $code, got $t")
     }
 
-  def expectError(result: Either[OAuthError, TokenResponse], code: String): Unit = {
+  def expectError[A](result: Either[OAuthError, A], code: String): Unit = {
     val _ = errorOf(result, code)
   }
 
-  def tokenOf(result: Either[OAuthError, TokenResponse]): TokenResponse =
+  def tokenOf[A](result: Either[OAuthError, A]): A =
     result match {
       case Right(t) => t
       case Left(e)  => fail(s"expected a token, got ${e.error.value}: ${e.description}")

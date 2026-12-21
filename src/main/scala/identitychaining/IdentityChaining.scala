@@ -6,7 +6,9 @@ object IdentityChaining {
   /** RFC 8693 section 2.1: the grant type of the exchange at the AS of domain A. */
   inline val TokenExchangeGrantType = "urn:ietf:params:oauth:grant-type:token-exchange"
 
-  /** RFC 7523 section 2.1: the grant type of the redemption at the AS of domain B. */
+  /** RFC 7523 section 2.1: the grant type of the access token request that presents the JWT authorization grant to the
+    * AS of domain B.
+    */
   inline val JwtBearerGrantType = "urn:ietf:params:oauth:grant-type:jwt-bearer"
 
   /** RFC 8693 section 3: the `issued_token_type` of the JWT grant (RFC 10092 section 2.3.3). */

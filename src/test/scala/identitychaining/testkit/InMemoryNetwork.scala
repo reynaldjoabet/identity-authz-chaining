@@ -11,7 +11,7 @@ import identitychaining.http.AuthorizationServerRoutes
 import identitychaining.keys.{KeyResolver, KeySource, RemoteKeys}
 import identitychaining.metadata.AuthorizationServerMetadata
 import identitychaining.model.*
-import identitychaining.oauth.{ClientAuthenticator, GrantHandler}
+import identitychaining.oauth.{ClientAuthenticator, GrantTypeHandler}
 import identitychaining.testkit.DomainA.*
 import identitychaining.testkit.DomainB.*
 import identitychaining.testkit.TestValues.*
@@ -34,9 +34,9 @@ object InMemoryNetwork {
       val lazyClient = Client[IO](req => Resource.eval(self.get).flatMap(_.fold(sys.error("not ready"))(_.run(req))))
       for {
         aClients <- clientsAt(aIssuer, aTokenEndpoint)
-        aEp      <- exchangeEndpoint()
+        aEp      <- tokenExchangeEndpoint()
         resolver <- KeyResolver.http[IO](lazyClient)
-        bEp      <- redemptionEndpoint(
+        bEp      <- jwtAuthorizationGrantEndpoint(
           domains = List(trustedA.copy(keys = KeySource.Remote(RemoteKeys.FromMetadata(aIssuer)))),
           keys = resolver
         )
@@ -63,7 +63,7 @@ object InMemoryNetwork {
       issuer: IssuerId,
       tokenEndpoint: HttpsUrl,
       jwksUri: HttpsUrl,
-      handler: GrantHandler[IO],
+      handler: GrantTypeHandler[IO, ?],
       clients: ClientAuthenticator[IO],
       keys: JWKSet
   ): HttpRoutes[IO] =
