@@ -1,12 +1,15 @@
 package identitychaining.client
 
 import cats.effect.IO
+import org.http4s.client.Client
+import org.http4s.{HttpApp, MediaType, Response, Status}
+import org.http4s.headers.`Content-Type`
 import munit.CatsEffectSuite
 import org.typelevel.log4cats.LoggerFactory
 import org.typelevel.log4cats.testing.TestingLoggerFactory
 
 import identitychaining.model.*
-import identitychaining.oauth.TokenResponse
+import identitychaining.jwtgrant.AccessTokenResponse
 import identitychaining.testkit.DomainA.*
 import identitychaining.testkit.InMemoryNetwork
 import identitychaining.testkit.TestValues.*
@@ -24,14 +27,14 @@ class ChainingClientSuite extends CatsEffectSuite {
   private def client(cfg: ChainingClientConfig = config) = InMemoryNetwork().map(new ChainingClient[IO](cfg, _))
 
   private def accessTokenOf(
-      result: Either[ChainingClientError, TokenResponse.AccessToken]
-  ): TokenResponse.AccessToken =
+      result: Either[ChainingClientError, AccessTokenResponse]
+  ): AccessTokenResponse =
     result.fold(e => fail(e.toString), identity)
 
   test("chain: discover B's AS, exchange at A, access token request at B (RFC 10092 section 2.1)") {
     client().flatMap(_.chain(accessToken(), InMemoryNetwork.api, Some(scopes("read")))).map { result =>
       val token = accessTokenOf(result)
-      assertEquals(token.tokenType, "Bearer")
+      assertEquals(token.tokenType: String, "Bearer")
       val claims = claimsOf(token.accessToken.value)._2
       assertEquals(claims.getSubject, "a/johndoe@a.example")
       assertEquals(claims.getStringClaim("scope"), "read")
@@ -68,6 +71,17 @@ class ChainingClientSuite extends CatsEffectSuite {
       assertEquals(found, Right(asB))
       assertEquals(grant.map(_.expiresIn), Right(Some(60L)))
       assert(token.isRight, token)
+    }
+  }
+
+  test("a token_type other than Bearer from B's AS is refused: this client cannot present it") {
+    val dpop  = """{"access_token":"x.y.z","token_type":"DPoP","expires_in":300}"""
+    val fakeB = Client.fromHttpApp(HttpApp[IO] { _ =>
+      IO.pure(Response[IO](Status.Ok).withEntity(dpop).withContentType(`Content-Type`(MediaType.application.json)))
+    })
+    new ChainingClient[IO](config, fakeB).requestAccessToken(asB, Assertion.signed("a.b.c")).map {
+      case Left(ChainingClientError.InvalidResponse(reason)) => assert(reason.contains("only Bearer"), reason)
+      case other                                             => fail(s"expected an invalid response, got $other")
     }
   }
 

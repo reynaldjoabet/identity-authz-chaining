@@ -63,7 +63,7 @@ object InMemoryNetwork {
       issuer: IssuerId,
       tokenEndpoint: HttpsUrl,
       jwksUri: HttpsUrl,
-      handler: GrantTypeHandler[IO, ?],
+      handler: GrantTypeHandler[IO],
       clients: ClientAuthenticator[IO],
       keys: JWKSet
   ): HttpRoutes[IO] =

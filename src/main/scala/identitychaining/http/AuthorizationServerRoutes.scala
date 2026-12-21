@@ -47,7 +47,7 @@ object AuthorizationServerRoutes {
     *   the largest token request body read; a larger one is refused with 413 before it is read in full
     */
   def apply[F[_]: Concurrent](
-      handlers: List[GrantTypeHandler[F, ? <: TokenResponse]],
+      handlers: List[GrantTypeHandler[F]],
       metadata: AuthorizationServerMetadata,
       jwks: Option[JWKSet] = None,
       maxBodyBytes: ByteLimit = ByteLimit(64 * 1024)
@@ -83,7 +83,7 @@ object AuthorizationServerRoutes {
 
   private def token[F[_]: Concurrent](
       req: Request[F],
-      handlers: Map[String, GrantTypeHandler[F, ? <: TokenResponse]],
+      handlers: Map[String, GrantTypeHandler[F]],
       maxBodyBytes: Int
   ): F[Response[F]] =
     // RFC 6749 section 3.2: the parameters are sent as application/x-www-form-urlencoded.
@@ -108,7 +108,7 @@ object AuthorizationServerRoutes {
                     case Left(e)        => error[F](e).pure[F]
                     case Right(handler) =>
                       handler.handle(basic, form).map {
-                        case Right(t) => success[F](t)
+                        case Right(t) => success[F](writeToArray(t)(using handler.responseCodec))
                         case Left(e)  => error[F](e)
                       }
                   }
@@ -125,8 +125,8 @@ object AuthorizationServerRoutes {
       .withEntity(body)(using EntityEncoder.simple[F, Array[Byte]]()(Chunk.array(_)))
       .withContentType(`Content-Type`(mediaType))
 
-  private def success[F[_]](t: TokenResponse): Response[F] =
-    json[F](Status.Ok, writeToArray(t), MediaType.application.json)
+  private def success[F[_]](body: Array[Byte]): Response[F] =
+    json[F](Status.Ok, body, MediaType.application.json)
       .putHeaders(noStore)
 
   private def error[F[_]](e: OAuthError): Response[F] = {

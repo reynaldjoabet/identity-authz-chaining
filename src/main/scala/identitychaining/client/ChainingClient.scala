@@ -3,13 +3,16 @@ package identitychaining.client
 import cats.data.EitherT
 import cats.effect.{Async, Resource}
 import cats.syntax.all.*
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import fs2.io.net.Network
 import org.http4s.client.Client
 import org.http4s.{Method, UrlForm}
 
 import identitychaining.http.{EmberClients, HttpFetch}
 import identitychaining.model.*
-import identitychaining.oauth.{GrantType, OAuthError, TokenResponse}
+import identitychaining.jwtgrant.{AccessTokenRequest, AccessTokenResponse}
+import identitychaining.oauth.{AccessTokenType, OAuthError}
+import identitychaining.tokenexchange.{TokenExchangeRequest, TokenExchangeResponse}
 
 /** The client side of RFC 10092, for a client in domain A: find B's AS, exchange a token at A's AS for a JWT grant, and
   * present the grant at B's AS for an access token.
@@ -38,8 +41,8 @@ final class ChainingClient[F[_]: Async](config: ChainingClientConfig, client: Cl
       subjectToken: SubjectToken,
       resource: HttpsUrl,
       scope: Option[Set[Scope]] = None
-  ): F[Either[ChainingClientError, TokenResponse.AccessToken]] = {
-    val flow: Result[TokenResponse.AccessToken] = for {
+  ): F[Either[ChainingClientError, AccessTokenResponse]] = {
+    val flow: Result[AccessTokenResponse] = for {
       domainB <- authorizationServerFor(resource)
       target  <- EitherT.fromEither[F](resourceUri(domainB.issuer))
       grant   <- EitherT(exchange(subjectToken, config.subjectTokenType, Some(target), None, scope))
@@ -62,47 +65,37 @@ final class ChainingClient[F[_]: Async](config: ChainingClientConfig, client: Cl
       resource: Option[ResourceUri],
       audience: Option[Audience],
       scope: Option[Set[Scope]] = None
-  ): F[Either[ChainingClientError, TokenResponse.TokenExchange]] =
+  ): F[Either[ChainingClientError, TokenExchangeResponse]] =
     if (resource.isEmpty && audience.isEmpty)
-      NotConfigured("resource or audience is required").asLeft[TokenResponse.TokenExchange].pure[F]
+      NotConfigured("resource or audience is required").asLeft[TokenExchangeResponse].pure[F]
     else {
-      val params = List(
-        "grant_type"           -> GrantType.TokenExchange.value,
-        "subject_token"        -> subjectToken.value,
-        "subject_token_type"   -> (subjectTokenType: String),
-        "requested_token_type" -> TokenTypeId.Jwt
-      ) ++ resource.map(r => "resource" -> (r: String)) ++ audience.map(a => "audience" -> (a: String)) ++
-        scope.map(s => "scope" -> Scope.render(s))
-      post(config.domainA, config.domainACredentials, params).map(_.flatMap {
-        case exchanged: TokenResponse.TokenExchange => Right(exchanged)
-        case _: TokenResponse.AccessToken           =>
-          Left(
-            InvalidResponse(s"issued_token_type is not ${TokenTypeId.Jwt}: A's AS issued no JWT authorization grant")
-          )
-      })
+      val request = TokenExchangeRequest(subjectToken, subjectTokenType, resource, audience, scope)
+      post[TokenExchangeResponse](config.domainA, config.domainACredentials, request.toForm)
     }
 
   /** Step 5 of RFC 10092 section 2.1: the access token request (RFC 7523 section 2.1) that presents the JWT
     * authorization grant to domain B's AS (section 2.4.1), authenticating with the credentials `domainBCredentials`
-    * holds for it.
+    * holds for it. A `token_type` other than Bearer is an [[ChainingClientError.InvalidResponse]], since this client
+    * cannot present any other kind.
     */
   def requestAccessToken(
       domainB: RemoteAuthorizationServer,
       jwtAuthorizationGrant: Assertion,
       scope: Option[Set[Scope]] = None,
       resource: Option[ResourceUri] = None
-  ): F[Either[ChainingClientError, TokenResponse.AccessToken]] =
+  ): F[Either[ChainingClientError, AccessTokenResponse]] =
     config.domainBCredentials.get(domainB.issuer) match {
-      case None => NotConfigured(s"no credentials for ${domainB.issuer}").asLeft[TokenResponse.AccessToken].pure[F]
+      case None => NotConfigured(s"no credentials for ${domainB.issuer}").asLeft[AccessTokenResponse].pure[F]
       case Some(credentials) =>
-        val params = List(
-          "grant_type" -> GrantType.JwtBearer.value,
-          "assertion"  -> jwtAuthorizationGrant.value
-        ) ++ scope.map(s => "scope" -> Scope.render(s)) ++ resource.map(r => "resource" -> (r: String))
-        post(domainB, credentials, params).map(_.flatMap {
-          case issued: TokenResponse.AccessToken => Right(issued)
-          case _: TokenResponse.TokenExchange    =>
-            Left(InvalidResponse(s"B's AS answered with issued_token_type ${TokenTypeId.Jwt}, not an access token"))
+        val request = AccessTokenRequest(jwtAuthorizationGrant, scope, resource)
+        post[AccessTokenResponse](domainB, credentials, request.toForm).map(_.flatMap { response =>
+          // This client sends tokens only as `Authorization: Bearer`; a DPoP or PoP token would need a proof it
+          // cannot make.
+          Either.cond(
+            response.tokenType.sameAs(AccessTokenType.Bearer),
+            response,
+            InvalidResponse(s"token_type is ${response.tokenType}: this client uses only Bearer tokens (RFC 6750)")
+          )
         })
     }
 
@@ -128,22 +121,22 @@ final class ChainingClient[F[_]: Async](config: ChainingClientConfig, client: Cl
   private def resourceUri(url: String): Either[ChainingClientError, ResourceUri] =
     ResourceUri.either(url).leftMap(e => InvalidResponse(s"$url as a resource: $e"))
 
-  private def post(
+  private def post[A: JsonValueCodec](
       as: RemoteAuthorizationServer,
       credentials: ClientCredentials,
       params: List[(String, String)]
-  ): F[Either[ChainingClientError, TokenResponse]] =
+  ): F[Either[ChainingClientError, A]] =
     clientAuth.of(as, credentials).flatMap { case (extra, header) =>
       val form = UrlForm((params ++ extra)*)
       http
         .request(as.tokenEndpoint, Method.POST, r => header.fold(r)(h => r.putHeaders(h)).withEntity(form))
-        .map(_.leftMap(Transport(_)).flatMap { case (status, body) => read(status, body) })
+        .map(_.leftMap(Transport(_)).flatMap { case (status, body) => read[A](status, body) })
     }
 
   /** The token endpoint's answer: successful (RFC 6749 section 5.1) or not (section 5.2). */
-  private def read(status: Int, body: Array[Byte]): Either[ChainingClientError, TokenResponse] =
+  private def read[A: JsonValueCodec](status: Int, body: Array[Byte]): Either[ChainingClientError, A] =
     if (status == 200)
-      Json.read[TokenResponse](body).leftMap(e => InvalidResponse(s"token response: $e"))
+      Json.read[A](body).leftMap(e => InvalidResponse(s"token response: $e"))
     else
       Json.read[OAuthError](body) match {
         case Right(e) => Left(ChainingClientError.OAuth(e.copy(status = status)))

@@ -2,7 +2,7 @@ package identitychaining.jwtgrant
 
 import cats.data.EitherT
 import cats.effect.Sync
-import cats.syntax.all.*
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 
 import identitychaining.model.*
 import identitychaining.oauth.*
@@ -20,17 +20,21 @@ final class JwtAuthorizationGrantEndpoint[F[_]: Sync](
     subjects: SubjectTranscription[F],
     policy: AuthorizationPolicy[F],
     tokens: AccessTokenIssuer[F]
-) extends GrantTypeHandler[F, TokenResponse.AccessToken] {
+) extends GrantTypeHandler[F] {
+
+  type Response = AccessTokenResponse
 
   private type Result[A] = EitherT[F, OAuthError, A]
 
   val grantType: GrantType = GrantType.JwtBearer
 
+  val responseCodec: JsonValueCodec[AccessTokenResponse] = AccessTokenResponse.codec
+
   def handle(
       basic: Option[BasicCredentials],
       form: TokenRequestForm
-  ): F[Either[OAuthError, TokenResponse.AccessToken]] = {
-    val flow: Result[TokenResponse.AccessToken] = for {
+  ): F[Either[OAuthError, AccessTokenResponse]] = {
+    val flow: Result[AccessTokenResponse] = for {
       grantType <- EitherT.fromEither[F](form.required("grant_type"))
       _         <- EitherT.cond[F](
         grantType == this.grantType.value,
@@ -43,22 +47,19 @@ final class JwtAuthorizationGrantEndpoint[F[_]: Sync](
         (),
         OAuthError.invalidClient("client authentication is required", basic.isDefined)
       )
-      raw       <- EitherT.fromEither[F](form.required("assertion"))
-      assertion <- EitherT.fromEither[F](Assertion.either(raw).leftMap(e => OAuthError.invalidGrant(s"assertion: $e")))
-      scope     <- EitherT.fromEither[F](form.scope)
-      resource  <- EitherT.fromEither[F](form.resource)
-      grant     <- EitherT(validator.validate(assertion)).leftMap(grantError)
-      subject   <- EitherT.fromOptionF(
+      request <- EitherT.fromEither[F](AccessTokenRequest.from(form))
+      grant   <- EitherT(validator.validate(request.jwtAuthorizationGrant)).leftMap(grantError)
+      subject <- EitherT.fromOptionF(
         subjects.localSubject(grant),
         OAuthError.invalidGrant(s"the subject is not known in this domain").copy(uri = config.errorUri)
       )
-      access <- EitherT(policy.decide(grant, subject, scope, resource)).leftMap(policyError(grant))
+      access <- EitherT(policy.decide(grant, subject, request.scope, request.resource)).leftMap(policyError(grant))
       token  <- EitherT.liftF(tokens.issue(grant, access, client))
-    } yield new TokenResponse.AccessToken(
+    } yield AccessTokenResponse(
       token.token,
-      "Bearer",
+      AccessTokenType.Bearer,
       Some(token.expiresInSeconds),
-      access.scope.filterNot(s => scope.contains(s))
+      access.scope.filterNot(s => request.scope.contains(s))
     )
     flow.value
   }

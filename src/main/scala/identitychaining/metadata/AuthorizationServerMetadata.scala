@@ -34,7 +34,7 @@ object AuthorizationServerMetadata {
   def of[F[_]](
       issuer: IssuerId,
       tokenEndpoint: HttpsUrl,
-      handlers: List[GrantTypeHandler[F, ?]],
+      handlers: List[GrantTypeHandler[F]],
       clients: ClientAuthenticator[F],
       jwksUri: Option[HttpsUrl] = None,
       clientAssertionAlgorithms: AllowedAlgorithms = AllowedAlgorithms.all

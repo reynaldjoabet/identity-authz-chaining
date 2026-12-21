@@ -25,7 +25,7 @@ class JwtAuthorizationGrantEndpointSuite extends CatsEffectSuite {
     )
       .map { result =>
         val response = tokenOf(result)
-        assertEquals(response.tokenType, "Bearer")
+        assertEquals(response.tokenType: String, "Bearer")
         val (header, claims) = claimsOf(response.accessToken.value)
         assertEquals(header.getType.getType, "at+jwt")
         assertEquals(claims.getIssuer, bIssuer: String)

@@ -5,16 +5,31 @@ import cats.syntax.all.*
 import identitychaining.model.*
 import identitychaining.oauth.*
 
-/** The parameters of a token exchange request (RFC 8693 section 2.1) that identity chaining uses. */
-private final case class TokenExchangeRequest(
+/** The token exchange request (RFC 8693 section 2.1; RFC 10092 section 2.3.1), with the parameters identity chaining
+  * uses. The client writes it with [[toForm]] and A's token endpoint reads it with [[TokenExchangeRequest.from]].
+  */
+private[identitychaining] final case class TokenExchangeRequest(
     subjectToken: SubjectToken,
     subjectTokenType: TokenTypeId,
     resource: Option[ResourceUri],
     audience: Option[Audience],
     scope: Option[Set[Scope]]
-)
+) {
 
-private object TokenExchangeRequest {
+  /** The form parameters, `grant_type` included, asking for a JWT. Client authentication is added by the client. */
+  def toForm: List[(String, String)] =
+    List(
+      "grant_type"           -> GrantType.TokenExchange.value,
+      "subject_token"        -> subjectToken.value,
+      "subject_token_type"   -> (subjectTokenType: String),
+      "requested_token_type" -> TokenTypeId.Jwt
+    ) ++ resource.map(r => "resource" -> (r: String)) ++ audience.map(a => "audience" -> (a: String)) ++
+      scope.map(s => "scope" -> Scope.render(s))
+}
+
+private[identitychaining] object TokenExchangeRequest {
+
+  /** The request's parameters. `grant_type` is checked before. */
   def from(form: TokenRequestForm): Either[OAuthError, TokenExchangeRequest] =
     for {
       rawToken  <- form.required("subject_token")

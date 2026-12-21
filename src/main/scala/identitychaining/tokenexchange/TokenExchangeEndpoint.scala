@@ -3,6 +3,7 @@ package identitychaining.tokenexchange
 import cats.data.EitherT
 import cats.effect.Sync
 import cats.syntax.all.*
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 
 import identitychaining.model.*
 import identitychaining.oauth.*
@@ -25,17 +26,21 @@ final class TokenExchangeEndpoint[F[_]: Sync](
     subjectTokens: SubjectTokenValidator[F],
     transcription: ClaimsTranscription[F],
     grants: JwtAuthorizationGrantIssuer[F]
-) extends GrantTypeHandler[F, TokenResponse.TokenExchange] {
+) extends GrantTypeHandler[F] {
+
+  type Response = TokenExchangeResponse
 
   private type Result[A] = EitherT[F, OAuthError, A]
 
   val grantType: GrantType = GrantType.TokenExchange
 
+  val responseCodec: JsonValueCodec[TokenExchangeResponse] = TokenExchangeResponse.codec
+
   def handle(
       basic: Option[BasicCredentials],
       form: TokenRequestForm
-  ): F[Either[OAuthError, TokenResponse.TokenExchange]] = {
-    val flow: Result[TokenResponse.TokenExchange] = for {
+  ): F[Either[OAuthError, TokenExchangeResponse]] = {
+    val flow: Result[TokenExchangeResponse] = for {
       _      <- EitherT.fromEither[F](checkGrantType(form))
       client <- EitherT(clients.authenticate(basic, form))
       _      <- EitherT.cond[F](
@@ -67,7 +72,7 @@ final class TokenExchangeEndpoint[F[_]: Sync](
         OAuthError.invalidScope("claims transcription widened the scope")
       )
       grant <- EitherT.liftF(grants.issue(content, target, client.map(_.id).orElse(clientId), subject.expiresAt))
-    } yield new TokenResponse.TokenExchange(
+    } yield TokenExchangeResponse(
       grant.assertion,
       Some(grant.expiresInSeconds),
       content.scope.filterNot(s => request.scope.contains(s))
