@@ -58,7 +58,7 @@ object OAuthError {
 
   private object Body {
     val codec: JsonValueCodec[Body] =
-      JsonCodecMaker.make(CodecMakerConfig.withFieldNameMapper(JsonCodecMaker.enforce_snake_case))
+      JsonCodecMaker.make(makerConfig)
   }
 
   /** RFC 6749 section 5.2: `error_description` MUST NOT include characters outside %x20-21 / %x23-5B / %x5D-7E. A

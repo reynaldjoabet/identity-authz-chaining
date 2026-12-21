@@ -44,6 +44,6 @@ object TokenExchangeResponse {
 
   private object Body {
     val codec: JsonValueCodec[Body] =
-      JsonCodecMaker.make(CodecMakerConfig.withFieldNameMapper(JsonCodecMaker.enforce_snake_case))
+      JsonCodecMaker.make(makerConfig)
   }
 }

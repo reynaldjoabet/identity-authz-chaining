@@ -15,7 +15,7 @@ final case class ProtectedResourceMetadata(
 
 object ProtectedResourceMetadata {
   given codec: JsonValueCodec[ProtectedResourceMetadata] =
-    JsonCodecMaker.make(CodecMakerConfig.withFieldNameMapper(JsonCodecMaker.enforce_snake_case))
+    JsonCodecMaker.make(makerConfig)
 
   def parse(json: Array[Byte]): Either[String, ProtectedResourceMetadata] = readJson[ProtectedResourceMetadata](json)
 }

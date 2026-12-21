@@ -17,7 +17,7 @@ final case class IssuerMetadata(
 
 object IssuerMetadata {
   given codec: JsonValueCodec[IssuerMetadata] =
-    JsonCodecMaker.make(CodecMakerConfig.withFieldNameMapper(JsonCodecMaker.enforce_snake_case))
+    JsonCodecMaker.make(makerConfig)
 
   def parse(json: Array[Byte]): Either[String, IssuerMetadata] = readJson[IssuerMetadata](json)
 }

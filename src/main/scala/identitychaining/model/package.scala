@@ -6,6 +6,12 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.*
 // JSON helpers on top of jsoniter-scala. The JSON bodies are derived with JsonCodecMaker; jsoniter has no way to map a
 // codec, so the two functions below add that, for checking what is read from other parties.
 
+/** The config of every derived JSON body: snake_case names, as OAuth and its metadata use. `inline`, because
+  * `JsonCodecMaker.make` reads its config while compiling and cannot see through a `val`.
+  */
+private[identitychaining] inline def makerConfig: CodecMakerConfig =
+  CodecMakerConfig.withFieldNameMapper(JsonCodecMaker.enforce_snake_case)
+
 // The message may end up in an error or a log, so it must not contain a dump of the body.
 private val readerConfig = ReaderConfig.withAppendHexDumpToParseException(false)
 

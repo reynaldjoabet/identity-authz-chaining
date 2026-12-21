@@ -3,6 +3,8 @@ package identitychaining.model.metadata
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
 
+import identitychaining.model.makerConfig
+
 /** Authorization server metadata (RFC 8414 section 2) for an AS of either domain, or of both. This AS's own is made by
   * [[identitychaining.service.metadata.MetadataService.authorizationServerMetadata]].
   *
@@ -22,5 +24,5 @@ final case class AuthorizationServerMetadata(
 
 object AuthorizationServerMetadata {
   given codec: JsonValueCodec[AuthorizationServerMetadata] =
-    JsonCodecMaker.make(CodecMakerConfig.withFieldNameMapper(JsonCodecMaker.enforce_snake_case))
+    JsonCodecMaker.make(makerConfig)
 }

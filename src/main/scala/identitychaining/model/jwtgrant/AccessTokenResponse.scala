@@ -25,5 +25,5 @@ object AccessTokenResponse {
     * unknown fields, such as a `refresh_token`, are skipped and `null` counts as absent.
     */
   given codec: JsonValueCodec[AccessTokenResponse] =
-    JsonCodecMaker.make(CodecMakerConfig.withFieldNameMapper(JsonCodecMaker.enforce_snake_case))
+    JsonCodecMaker.make(makerConfig)
 }
