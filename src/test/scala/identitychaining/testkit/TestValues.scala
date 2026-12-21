@@ -8,12 +8,15 @@ import com.nimbusds.jose.{JOSEObjectType, JWSAlgorithm, JWSHeader}
 import com.nimbusds.jwt.{JWTClaimsSet, SignedJWT}
 import munit.Assertions.*
 
-import identitychaining.clientauth.{ClientAuthenticationConfig, ClientAuthenticator, RegisteredClientAuthenticator}
-import identitychaining.jwt.{ReplayGuard, SigningKey}
-import identitychaining.keys.KeyResolver
+import identitychaining.config.ClientAuthenticationConfig
 import identitychaining.model.*
-import identitychaining.oauth.*
-import identitychaining.repository.{ClientRepository, RegisteredClient, RegisteredCredential}
+import identitychaining.model.clientauth.{RegisteredClient, RegisteredCredential}
+import identitychaining.model.jwt.SigningKey
+import identitychaining.model.oauth.BasicCredentials
+import identitychaining.repository.ClientRepository
+import identitychaining.service.clientauth.{ClientAuthenticationService, RegisteredClientAuthenticationService}
+import identitychaining.service.jwt.ReplayProtectionService
+import identitychaining.service.keys.KeyResolutionService
 
 /** The RFC's running example: a user of domain A (`johndoe@a.example`) whose client calls an API in domain B. The hosts
   * and the key id are the RFC's.
@@ -53,17 +56,21 @@ object TestValues {
 
   def signingKey(key: JWK): SigningKey = valid(SigningKey.from(key))
 
-  def clientsAt(issuer: IssuerId, tokenEndpoint: HttpsUrl, extra: RegisteredClient*): IO[ClientAuthenticator[IO]] =
-    ReplayGuard.inMemory[IO].map { replay =>
+  def clientsAt(
+      issuer: IssuerId,
+      tokenEndpoint: HttpsUrl,
+      extra: RegisteredClient*
+  ): IO[ClientAuthenticationService[IO]] =
+    ReplayProtectionService.inMemory[IO].map { replay =>
       val repository = valid(
         ClientRepository.inMemory[IO](
           RegisteredClient(clientId, RegisteredCredential.Secret(clientSecret.hash)) :: extra.toList
         )
       )
-      new RegisteredClientAuthenticator[IO](
+      new RegisteredClientAuthenticationService[IO](
         ClientAuthenticationConfig(issuer, tokenEndpoint),
         repository,
-        KeyResolver.static[IO],
+        KeyResolutionService.static[IO],
         replay
       )
     }

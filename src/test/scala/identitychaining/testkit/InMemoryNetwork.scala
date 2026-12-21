@@ -7,12 +7,13 @@ import org.http4s.dsl.io.*
 import org.http4s.{HttpApp, HttpRoutes, Method, Uri}
 import org.typelevel.log4cats.LoggerFactory
 
-import identitychaining.clientauth.ClientAuthenticator
-import identitychaining.http.AuthorizationServerRoutes
-import identitychaining.keys.{KeyResolver, KeySource, RemoteKeys}
-import identitychaining.metadata.AuthorizationServerMetadata
+import identitychaining.http.server.AuthorizationServerRoutes
 import identitychaining.model.*
-import identitychaining.oauth.GrantTypeHandler
+import identitychaining.model.keys.{KeySource, RemoteKeys}
+import identitychaining.model.metadata.AuthorizationServerMetadata
+import identitychaining.service.clientauth.ClientAuthenticationService
+import identitychaining.service.keys.KeyResolutionService
+import identitychaining.service.oauth.GrantTypeService
 import identitychaining.testkit.DomainA.*
 import identitychaining.testkit.DomainB.*
 import identitychaining.testkit.TestValues.*
@@ -35,9 +36,9 @@ object InMemoryNetwork {
       val lazyClient = Client[IO](req => Resource.eval(self.get).flatMap(_.fold(sys.error("not ready"))(_.run(req))))
       for {
         aClients <- clientsAt(aIssuer, aTokenEndpoint)
-        aEp      <- tokenExchangeEndpoint()
-        resolver <- KeyResolver.http[IO](lazyClient)
-        bEp      <- jwtAuthorizationGrantEndpoint(
+        aEp      <- tokenExchangeService()
+        resolver <- KeyResolutionService.http[IO](lazyClient)
+        bEp      <- accessTokenService(
           domains = List(trustedA.copy(keys = KeySource.Remote(RemoteKeys.FromMetadata(aIssuer)))),
           keys = resolver
         )
@@ -64,14 +65,14 @@ object InMemoryNetwork {
       issuer: IssuerId,
       tokenEndpoint: HttpsUrl,
       jwksUri: HttpsUrl,
-      handler: GrantTypeHandler[IO],
-      clients: ClientAuthenticator[IO],
+      handler: GrantTypeService[IO],
+      clients: ClientAuthenticationService[IO],
       keys: JWKSet
   ): HttpRoutes[IO] =
     valid(
       AuthorizationServerRoutes[IO](
         List(handler),
-        AuthorizationServerMetadata.of(issuer, tokenEndpoint, List(handler), clients, Some(jwksUri)),
+        AuthorizationServerMetadata.of(issuer, tokenEndpoint, List(handler.grantType), clients.methods, Some(jwksUri)),
         Some(keys)
       )
     )

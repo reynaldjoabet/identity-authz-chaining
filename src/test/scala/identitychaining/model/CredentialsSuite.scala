@@ -2,7 +2,6 @@ package identitychaining.model
 
 import munit.FunSuite
 
-import identitychaining.model.*
 import identitychaining.testkit.TestValues.*
 
 class CredentialsSuite extends FunSuite {
@@ -12,7 +11,7 @@ class CredentialsSuite extends FunSuite {
     List(secret.toString, secret.hash.toString, valid(SubjectToken.either("s3cr3t-value")).toString).foreach { s =>
       assert(!s.contains("s3cr3t"), s)
     }
-    assert(!identitychaining.oauth.BasicCredentials("id", "s3cr3t").toString.contains("s3cr3t"))
+    assert(!identitychaining.model.oauth.BasicCredentials("id", "s3cr3t").toString.contains("s3cr3t"))
   }
 
   test("client secret hashes") {

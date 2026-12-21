@@ -4,6 +4,7 @@ import cats.Applicative
 import cats.syntax.all.*
 
 import identitychaining.model.*
+import identitychaining.model.jwtgrant.TrustedDomain
 
 /** The domains A whose JWT grants this AS accepts, looked up by the issuer of their AS.
   *

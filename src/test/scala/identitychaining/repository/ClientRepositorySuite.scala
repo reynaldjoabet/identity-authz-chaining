@@ -4,6 +4,7 @@ import cats.effect.IO
 import munit.CatsEffectSuite
 
 import identitychaining.model.*
+import identitychaining.model.clientauth.{RegisteredClient, RegisteredCredential}
 import identitychaining.testkit.TestValues.*
 
 class ClientRepositorySuite extends CatsEffectSuite {

@@ -6,11 +6,19 @@ import com.nimbusds.jwt.JWTClaimsSet
 import java.time.Instant
 import java.util.{Date, UUID}
 
-import identitychaining.keys.{KeyResolver, KeySource}
+import identitychaining.config.TokenExchangeConfig
 import identitychaining.model.*
-import identitychaining.oauth.*
-import identitychaining.repository.{TargetDomain, TargetDomainRepository}
-import identitychaining.tokenexchange.*
+import identitychaining.model.keys.KeySource
+import identitychaining.model.oauth.{GrantType, TokenRequestForm}
+import identitychaining.model.tokenexchange.TargetDomain
+import identitychaining.repository.TargetDomainRepository
+import identitychaining.service.keys.KeyResolutionService
+import identitychaining.service.tokenexchange.{
+  ClaimsTranscriptionService,
+  JwtAuthorizationGrantIssuanceService,
+  SelfIssuedAccessTokenValidationService,
+  TokenExchangeService
+}
 import identitychaining.testkit.TestValues.*
 
 /** The AS of domain A, wired as in production, with `client-a` registered and domain B as its target. */
@@ -26,25 +34,25 @@ object DomainA {
     forwardClaims = Set(ExtraClaimName("email"))
   )
 
-  def tokenExchangeEndpoint(
+  def tokenExchangeService(
       config: TokenExchangeConfig = tokenExchangeConfig,
       targets: List[TargetDomain] = List(targetB),
-      transcription: ClaimsTranscription[IO] = ClaimsTranscription.forwardConfigured[IO],
+      transcription: ClaimsTranscriptionService[IO] = ClaimsTranscriptionService.forwardConfigured[IO],
       requireSameClient: Boolean = true
-  ): IO[TokenExchangeEndpoint[IO]] =
+  ): IO[TokenExchangeService[IO]] =
     clientsAt(aIssuer, aTokenEndpoint).map { clients =>
-      new TokenExchangeEndpoint[IO](
+      new TokenExchangeService[IO](
         config,
         clients,
         valid(TargetDomainRepository.inMemory[IO](targets)),
-        new SelfIssuedAccessTokenValidator[IO](
+        new SelfIssuedAccessTokenValidationService[IO](
           aIssuer,
           KeySource.Static(jwks(aKey)),
-          KeyResolver.static[IO],
+          KeyResolutionService.static[IO],
           requireSameClient = requireSameClient
         ),
         transcription,
-        new JwtAuthorizationGrantIssuer[IO](config, signingKey(aKey))
+        new JwtAuthorizationGrantIssuanceService[IO](config, signingKey(aKey))
       )
     }
 

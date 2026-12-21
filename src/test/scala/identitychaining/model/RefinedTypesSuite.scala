@@ -2,7 +2,6 @@ package identitychaining.model
 
 import munit.FunSuite
 
-import identitychaining.model.*
 import identitychaining.testkit.TestValues.*
 
 class RefinedTypesSuite extends FunSuite {

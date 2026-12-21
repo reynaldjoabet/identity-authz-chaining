@@ -4,6 +4,7 @@ import cats.Applicative
 import cats.syntax.all.*
 
 import identitychaining.model.*
+import identitychaining.model.tokenexchange.TargetDomain
 
 /** The domains B that clients of this AS may chain to, looked up by how a token exchange request names them: its
   * `resource` or its `audience` (RFC 8693 section 2.1).

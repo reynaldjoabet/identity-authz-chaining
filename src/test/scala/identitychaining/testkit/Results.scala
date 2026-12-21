@@ -2,7 +2,7 @@ package identitychaining.testkit
 
 import munit.Assertions.*
 
-import identitychaining.oauth.*
+import identitychaining.model.oauth.OAuthError
 
 /** Assertions on token endpoint results. */
 object Results {

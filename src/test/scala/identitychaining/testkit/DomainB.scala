@@ -7,12 +7,21 @@ import com.nimbusds.jwt.JWTClaimsSet
 import java.time.Instant
 import java.util.{Date, UUID}
 
-import identitychaining.jwt.ReplayGuard
-import identitychaining.jwtgrant.*
-import identitychaining.keys.{KeyResolver, KeySource}
+import identitychaining.config.JwtAuthorizationGrantConfig
 import identitychaining.model.*
-import identitychaining.oauth.*
-import identitychaining.repository.{TrustedDomain, TrustedDomainRepository}
+import identitychaining.model.jwtgrant.TrustedDomain
+import identitychaining.model.keys.KeySource
+import identitychaining.model.oauth.{GrantType, TokenRequestForm}
+import identitychaining.repository.TrustedDomainRepository
+import identitychaining.service.jwt.ReplayProtectionService
+import identitychaining.service.jwtgrant.{
+  AccessTokenService,
+  AuthorizationPolicyService,
+  JwtAccessTokenIssuanceService,
+  JwtAuthorizationGrantValidationService,
+  SubjectTranscriptionService
+}
+import identitychaining.service.keys.KeyResolutionService
 import identitychaining.testkit.TestValues.*
 
 /** The AS of domain B, wired as in production, trusting domain A and with `client-a` registered. */
@@ -23,26 +32,26 @@ object DomainB {
   val trustedA: TrustedDomain =
     TrustedDomain(domainA, aIssuer, KeySource.Static(jwks(aKey)), copyClaims = Set(ExtraClaimName("email")))
 
-  def jwtAuthorizationGrantEndpoint(
+  def accessTokenService(
       config: JwtAuthorizationGrantConfig = jwtAuthorizationGrantConfig,
       domains: List[TrustedDomain] = List(trustedA),
-      subjects: SubjectTranscription[IO] = SubjectTranscription.namespaced[IO],
-      keys: KeyResolver[IO] = KeyResolver.static[IO]
-  ): IO[JwtAuthorizationGrantEndpoint[IO]] =
-    (clientsAt(bIssuer, bTokenEndpoint), ReplayGuard.inMemory[IO]).mapN { (clients, replay) =>
+      subjects: SubjectTranscriptionService[IO] = SubjectTranscriptionService.namespaced[IO],
+      keys: KeyResolutionService[IO] = KeyResolutionService.static[IO]
+  ): IO[AccessTokenService[IO]] =
+    (clientsAt(bIssuer, bTokenEndpoint), ReplayProtectionService.inMemory[IO]).mapN { (clients, replay) =>
       (
-        new JwtAuthorizationGrantEndpoint[IO](
+        new AccessTokenService[IO](
           config,
           clients,
-          new JwtAuthorizationGrantValidator[IO](
+          new JwtAuthorizationGrantValidationService[IO](
             config,
             valid(TrustedDomainRepository.inMemory[IO](domains)),
             keys,
             replay
           ),
           subjects,
-          AuthorizationPolicy.domainLimits[IO],
-          new JwtAccessTokenIssuer[IO](config, signingKey(bKey))
+          AuthorizationPolicyService.domainLimits[IO],
+          new JwtAccessTokenIssuanceService[IO](config, signingKey(bKey))
         )
       )
     }

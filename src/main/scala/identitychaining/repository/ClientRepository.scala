@@ -4,6 +4,7 @@ import cats.Applicative
 import cats.syntax.all.*
 
 import identitychaining.model.*
+import identitychaining.model.clientauth.RegisteredClient
 
 /** The clients registered with this AS, looked up by id.
   *
