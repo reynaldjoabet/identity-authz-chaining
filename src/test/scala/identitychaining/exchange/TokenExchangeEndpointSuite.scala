@@ -9,7 +9,9 @@ import scala.jdk.CollectionConverters.*
 import identitychaining.IdentityChaining
 import identitychaining.model.*
 import identitychaining.oauth.*
-import identitychaining.testkit.Fixtures.*
+import identitychaining.testkit.DomainA.*
+import identitychaining.testkit.Results.*
+import identitychaining.testkit.TestValues.*
 
 class TokenExchangeEndpointSuite extends CatsEffectSuite {
 

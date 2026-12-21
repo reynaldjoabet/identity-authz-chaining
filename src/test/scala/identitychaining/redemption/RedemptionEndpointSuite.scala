@@ -10,7 +10,9 @@ import scala.jdk.CollectionConverters.*
 import identitychaining.jwt.ExpectedType
 import identitychaining.model.*
 import identitychaining.oauth.*
-import identitychaining.testkit.Fixtures.*
+import identitychaining.testkit.DomainB.*
+import identitychaining.testkit.Results.*
+import identitychaining.testkit.TestValues.*
 
 class RedemptionEndpointSuite extends CatsEffectSuite {
 

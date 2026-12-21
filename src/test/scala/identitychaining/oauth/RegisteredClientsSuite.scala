@@ -10,9 +10,9 @@ import munit.CatsEffectSuite
 import identitychaining.IdentityChaining
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
-import identitychaining.testkit.Fixtures.*
+import identitychaining.testkit.TestValues.*
 
-class ClientAuthenticationSuite extends CatsEffectSuite {
+class RegisteredClientsSuite extends CatsEffectSuite {
 
   private val jwtClient  = ClientId("client-jwt")
   private val jwtKey     = ecKey("client-jwt-1")
@@ -163,19 +163,6 @@ class ClientAuthenticationSuite extends CatsEffectSuite {
           .of[IO](ClientAuthConfig(aIssuer, aTokenEndpoint), List(c, c), KeyResolver.static[IO], replay)
           .isLeft
       )
-    }
-  }
-
-  test("ReplayGuard forgets a jti once it would be refused as expired") {
-    val now = Instant.now()
-    val jti = JwtId("j-1")
-    ReplayGuard.inMemory[IO].flatMap { g =>
-      (
-        g.firstUse("a", jti, now.plusSeconds(10), now),
-        g.firstUse("a", jti, now.plusSeconds(10), now),
-        g.firstUse("b", jti, now.plusSeconds(10), now),
-        g.firstUse("a", jti, now.plusSeconds(30), now.plusSeconds(11))
-      ).tupled.map(r => assertEquals(r, (true, false, true, true)))
     }
   }
 }

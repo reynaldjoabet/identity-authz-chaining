@@ -5,91 +5,11 @@ import cats.effect.{Clock, Sync}
 import cats.syntax.all.*
 import com.nimbusds.jwt.{JWTClaimsSet, SignedJWT}
 import java.time.Instant
-import scala.concurrent.duration.*
 
 import identitychaining.IdentityChaining
 import identitychaining.jwt.{ExpectedType, Jose}
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
-
-/** How a client proved who it is (RFC 7591 section 2 names). */
-enum ClientAuthMethod(val value: String) derives CanEqual {
-  case SecretBasic   extends ClientAuthMethod("client_secret_basic")
-  case SecretPost    extends ClientAuthMethod("client_secret_post")
-  case PrivateKeyJwt extends ClientAuthMethod("private_key_jwt")
-}
-
-/** What a registered client authenticates with. */
-enum ClientCredential {
-
-  /** A shared secret, stored hashed. `client_secret_post` is accepted only if `allowPost`: RFC 6749 section 2.3.1 says
-    * the body SHOULD NOT carry it.
-    */
-  case Secret(hash: ClientSecretHash, allowPost: Boolean = false)
-
-  /** A JWT signed with one of the client's keys (RFC 7523 section 2.2). RFC 9700 section 2.5 prefers this to secrets.
-    */
-  case PrivateKeyJwt(keys: KeySource)
-}
-
-final case class RegisteredClient(id: ClientId, credential: ClientCredential)
-
-/** A client whose credentials checked out. */
-final case class AuthenticatedClient(id: ClientId, method: ClientAuthMethod) derives CanEqual
-
-/** The `Authorization: Basic` credentials of a request, already form-urldecoded as RFC 6749 section 2.3.1 requires. */
-final case class BasicCredentials(username: String, password: String) {
-  override def toString: String = s"BasicCredentials($username, [redacted])"
-}
-
-/** Checks the client credentials of a token request. */
-trait ClientAuthenticator[F[_]] {
-
-  /** Right(None) if the request carries no client credentials at all (a public client, or one that sent only
-    * `client_id`): the endpoint decides whether that is allowed.
-    */
-  def authenticate(basic: Option[BasicCredentials], form: Form): F[Either[OAuthError, Option[AuthenticatedClient]]]
-
-  /** The `token_endpoint_auth_methods_supported` to publish. */
-  def methods: List[ClientAuthMethod]
-}
-
-object ClientAuthenticator {
-
-  /** For an AS that authenticates no client: any credentials sent are an error, never silently ignored. */
-  def none[F[_]: Sync]: ClientAuthenticator[F] = new ClientAuthenticator[F] {
-    def authenticate(basic: Option[BasicCredentials], form: Form): F[Either[OAuthError, Option[AuthenticatedClient]]] =
-      Sync[F].pure {
-        if (basic.isDefined || form.has("client_secret") || form.has("client_assertion"))
-          Left(OAuthError.invalidClient("this endpoint does not authenticate clients", basic.isDefined))
-        else Right(None)
-      }
-    def methods: List[ClientAuthMethod] = Nil
-  }
-}
-
-/** Settings of [[RegisteredClients]].
-  *
-  * @param issuer
-  *   this AS's issuer id: a client assertion's `aud` MUST be this value and nothing else (RFC 10070)
-  * @param tokenEndpoint
-  *   this AS's token endpoint, accepted as `aud` too only if `acceptTokenEndpointAudience`, for clients written before
-  *   RFC 10070
-  * @param maxAssertionLifetime
-  *   local hardening: refuse client assertions whose exp - iat exceeds this
-  * @param retryAfter
-  *   the `Retry-After` sent when a client's keys cannot be fetched
-  */
-final case class ClientAuthConfig(
-    issuer: IssuerId,
-    tokenEndpoint: HttpsUrl,
-    acceptTokenEndpointAudience: Boolean = false,
-    clockSkew: NonNegativeDuration = NonNegativeDuration(30, SECONDS),
-    maxAssertionLifetime: PositiveDuration = PositiveDuration(5, MINUTES),
-    allowedAlgorithms: AllowedAlgorithms = AllowedAlgorithms.all,
-    maxAssertionBytes: ByteLimit = ByteLimit(16384),
-    retryAfter: PositiveDuration = PositiveDuration(30, SECONDS)
-)
 
 /** Authenticates the clients registered with this AS, with a client secret or `private_key_jwt`.
   *

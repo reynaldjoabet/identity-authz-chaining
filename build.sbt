@@ -33,6 +33,7 @@ lazy val root = (project in file("."))
       catsEffect,
       http4sDsl,
       http4sClient,
+      http4sEmberClient,
       jsoniterCore,
       jsoniterMacros % "compile-internal",
       iron,

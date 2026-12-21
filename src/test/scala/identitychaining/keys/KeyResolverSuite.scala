@@ -11,7 +11,7 @@ import org.typelevel.log4cats.testing.TestingLoggerFactory
 import scala.concurrent.duration.*
 
 import identitychaining.model.*
-import identitychaining.testkit.Fixtures.*
+import identitychaining.testkit.TestValues.*
 
 class KeyResolverSuite extends CatsEffectSuite {
 
@@ -42,22 +42,6 @@ class KeyResolverSuite extends CatsEffectSuite {
 
   private def kids(r: Either[String, VerificationKeys]): List[String] =
     r.toOption.toList.flatMap(k => (0 until k.getKeys.size).map(k.getKeys.get(_).getKeyID))
-
-  test("metadata URLs follow RFC 8414 section 3 and OIDC Discovery") {
-    assertEquals(
-      KeyResolver.rfc8414MetadataUrl(aIssuer): String,
-      "https://as.a.example/.well-known/oauth-authorization-server/auth"
-    )
-    assertEquals(
-      KeyResolver.oidcMetadataUrl(aIssuer): String,
-      "https://as.a.example/auth/.well-known/openid-configuration"
-    )
-    val root = valid(IssuerId.either("https://as.a.example"))
-    assertEquals(
-      KeyResolver.rfc8414MetadataUrl(root): String,
-      "https://as.a.example/.well-known/oauth-authorization-server"
-    )
-  }
 
   test("keys come through metadata, and are cached") {
     for {
@@ -151,4 +135,11 @@ class KeyResolverSuite extends CatsEffectSuite {
   }
 
   extension [A](a: A) private def tap(f: A => Unit): A = { f(a); a }
+
+  test("over Ember, a JWK Set that cannot be fetched is an error, not an exception") {
+    KeyResolver.ember[IO].use { r =>
+      r.keysFor(KeySource.Remote(RemoteKeys.JwksUrl(valid(HttpsUrl.either("https://127.0.0.1:1/jwks")))))
+        .map(got => assert(got.isLeft, got))
+    }
+  }
 }

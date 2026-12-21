@@ -10,9 +10,6 @@ import java.util.{Date, UUID}
 import identitychaining.jwt.SigningKey
 import identitychaining.model.*
 
-/** A signed JWT grant and how many seconds it is valid. */
-final case class IssuedGrant(token: IssuedToken, expiresInSeconds: Long)
-
 /** Signs the JWT authorization grant (RFC 10092 section 2.3.3).
   *
   * Claims: `iss` (this AS), `sub`, a single `aud` naming B's AS, `iat`, `exp`, a fresh `jti` so B's AS can refuse a

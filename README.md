@@ -28,7 +28,8 @@ Neither domain hands its own tokens to the other, and each keeps control of who 
 
 ## What is implemented
 
-Package `identitychaining`, Scala 3, on cats-effect, http4s, nimbus-jose-jwt, jsoniter-scala and iron.
+Package `identitychaining`, Scala 3, on cats-effect, http4s (Ember for outgoing calls), nimbus-jose-jwt, jsoniter-scala
+and iron. Each file holds one type and its companion; a refined type's iron constraint sits in the same file.
 
 | Part | Where | What it does |
 |---|---|---|
@@ -42,7 +43,9 @@ Package `identitychaining`, Scala 3, on cats-effect, http4s, nimbus-jose-jwt, js
 | Client authentication | `oauth.RegisteredClients` | `client_secret_basic`, `client_secret_post`, `private_key_jwt` (with RFC 10070's `aud`) |
 | Metadata | `metadata.AuthorizationServerMetadata` | RFC 8414, with `identity_chaining_requested_token_types_supported` (section 3) on A's AS |
 | http4s routes | `http.AuthorizationServerRoutes` | Token endpoint (dispatch by `grant_type`), metadata and JWK Set, at the URLs the metadata advertises |
-| Client | `client.ChainingClient` | RFC 9728 discovery of B's AS, RFC 8414 metadata, the exchange at A and the redemption at B |
+| Client | `client.ChainingClient`, `client.ChainingClientConfig` | Configured once with the home AS (domain A), its credentials and the credentials for each domain B; `chain` finds B's AS (static mapping, then RFC 9728), exchanges at A and redeems at B. `exchange` and `redeem` are the single steps |
+| Discovery | `client.Discovery` | RFC 9728 protected resource metadata and RFC 8414 AS metadata, giving a `RemoteAuthorizationServer` |
+| Outgoing HTTP | `http.EmberClients` | The http4s Ember client used by `ChainingClient.ember`, `Discovery.ember` and `KeyResolver.ember`: per-request timeout, connection pool, no redirects. Both also take any http4s `Client` |
 
 ### Choices on what the RFC leaves open
 

@@ -12,42 +12,6 @@ import identitychaining.keys.KeyResolver
 import identitychaining.model.*
 import identitychaining.oauth.ReplayGuard
 
-/** The checked contents of a JWT grant.
-  *
-  * @param scope
-  *   the scopes A's AS put in the grant, or None if it has no `scope` claim
-  * @param clientId
-  *   the `client_id` claim: the client in domain A that asked for the grant (RFC 8693 section 4.3)
-  */
-final case class GrantClaims(
-    issuer: IssuerId,
-    subject: Subject,
-    audience: List[String],
-    expiresAt: Instant,
-    issuedAt: Option[Instant],
-    jwtId: Option[JwtId],
-    scope: Option[Set[Scope]],
-    clientId: Option[String],
-    claims: Map[ExtraClaimName, AnyRef]
-)
-
-/** A grant that passed every check, with the domain it came from. */
-final case class ValidatedGrant(domain: TrustedDomain, claims: GrantClaims)
-
-/** Why a grant was refused. All are `invalid_grant` (RFC 7523 section 3.1), except keys that cannot be fetched. */
-enum GrantError derives CanEqual {
-  case Malformed(reason: String)
-  case UntrustedIssuer(issuer: String)
-  case WrongType(found: Option[String])
-  case DisallowedAlgorithm(alg: String)
-  case NoMatchingKey
-  case BadSignature
-  case KeysUnavailable(reason: String)
-  case InvalidClaims(reason: String)
-  case Expired
-  case Replayed
-}
-
 /** Checks a JWT grant the way RFC 7523 section 3 says, as RFC 10092 section 2.4.2 requires.
   *
   * `iss` selects the trusted domain before anything else, and only that domain's keys are used. `aud` must name this

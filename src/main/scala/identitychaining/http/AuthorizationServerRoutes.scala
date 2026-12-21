@@ -3,18 +3,14 @@ package identitychaining.http
 import cats.effect.Concurrent
 import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.*
-import com.github.plokhotnyuk.jsoniter_scala.macros.*
 import com.nimbusds.jose.jwk.JWKSet
 import fs2.Chunk
-import java.net.{URI, URLDecoder}
+import java.net.URI
 import java.nio.charset.StandardCharsets
-import java.util.Base64
-import org.http4s.headers.{`Content-Type`, `Retry-After`, `WWW-Authenticate`, Authorization}
+import org.http4s.headers.{`Content-Type`, `Retry-After`, `WWW-Authenticate`}
 import org.http4s.{
-  AuthScheme,
   Challenge,
   Charset,
-  Credentials,
   EntityEncoder,
   Headers,
   HttpRoutes,
@@ -25,7 +21,6 @@ import org.http4s.{
   Status,
   UrlForm
 }
-import org.typelevel.ci.CIString
 import scala.util.Try
 
 import identitychaining.metadata.AuthorizationServerMetadata
@@ -45,7 +40,6 @@ object AuthorizationServerRoutes {
 
   private given CanEqual[Method, Method]       = CanEqual.derived
   private given CanEqual[MediaType, MediaType] = CanEqual.derived
-  private given CanEqual[CIString, CIString]   = CanEqual.derived
 
   /** @param jwks
     *   the public keys served at `jwks_uri`
@@ -96,7 +90,7 @@ object AuthorizationServerRoutes {
     if (!req.contentType.exists(_.mediaType == MediaType.application.`x-www-form-urlencoded`))
       error[F](OAuthError.invalidRequest("body must be application/x-www-form-urlencoded")).pure[F]
     else
-      basicOf(req) match {
+      BasicAuthorization.credentials(req) match {
         case Left(e)      => error[F](e).pure[F]
         case Right(basic) =>
           req.body.take(maxBodyBytes + 1L).compile.to(Array).flatMap { bytes =>
@@ -123,22 +117,6 @@ object AuthorizationServerRoutes {
           }
       }
 
-  /** RFC 6749 section 2.3.1: the id and secret are form-urlencoded before they are put in the header. */
-  private def basicOf[F[_]](req: Request[F]): Either[OAuthError, Option[BasicCredentials]] =
-    req.headers.get[Authorization].map(_.credentials) match {
-      case None                                                                   => Right(None)
-      case Some(Credentials.Token(scheme, token68)) if scheme == AuthScheme.Basic =>
-        val decoded = for {
-          raw <- Try(new String(Base64.getDecoder.decode(token68), StandardCharsets.UTF_8)).toOption
-          colon = raw.indexOf(':')
-          if colon > 0
-          id     <- Try(URLDecoder.decode(raw.take(colon), StandardCharsets.UTF_8)).toOption
-          secret <- Try(URLDecoder.decode(raw.drop(colon + 1), StandardCharsets.UTF_8)).toOption
-        } yield BasicCredentials(id, secret)
-        decoded.map(Some(_)).toRight(OAuthError.invalidClient("malformed Basic credentials", usedBasic = true))
-      case Some(_) => Left(OAuthError.invalidClient("unsupported Authorization scheme", usedBasic = false))
-    }
-
   // RFC 6749 section 5.1: token responses MUST NOT be cached. Pragma is for HTTP/1.0 caches.
   private val noStore = Headers("Cache-Control" -> "no-store", "Pragma" -> "no-cache")
 
@@ -148,56 +126,18 @@ object AuthorizationServerRoutes {
       .withContentType(`Content-Type`(mediaType))
 
   private def success[F[_]](t: TokenResponse): Response[F] =
-    json[F](Status.Ok, writeToArray(TokenBody.from(t)), MediaType.application.json).putHeaders(noStore)
+    json[F](Status.Ok, writeToArray(TokenEndpointBodies.TokenBody.from(t)), MediaType.application.json)
+      .putHeaders(noStore)
 
   private def error[F[_]](e: OAuthError): Response[F] = {
     val status   = Status.fromInt(e.status).getOrElse(Status.BadRequest)
-    val response = json[F](status, writeToArray(ErrorBody.from(e)), MediaType.application.json).putHeaders(noStore)
+    val response = json[F](status, writeToArray(TokenEndpointBodies.ErrorBody.from(e)), MediaType.application.json)
+      .putHeaders(noStore)
     // RFC 9110 section 10.2.3: whole seconds, rounded up so the client never comes back early.
     val retried = e.retryAfter.fold(response) { d =>
       response.putHeaders(`Retry-After`.unsafeFromLong(math.max(1L, (d.toMillis + 999) / 1000)))
     }
     if (e.basicChallenge) retried.putHeaders(`WWW-Authenticate`(Challenge("Basic", "token endpoint")))
     else retried
-  }
-
-  /** A successful token response as it is sent (RFC 6749 section 5.1, RFC 8693 section 2.2.1). */
-  private final case class TokenBody(
-      accessToken: String,
-      issuedTokenType: Option[String],
-      tokenType: String,
-      expiresIn: Long,
-      scope: Option[String]
-  )
-
-  private object TokenBody {
-    given codec: JsonValueCodec[TokenBody] =
-      JsonCodecMaker.make(CodecMakerConfig.withFieldNameMapper(JsonCodecMaker.enforce_snake_case))
-
-    def from(t: TokenResponse): TokenBody =
-      TokenBody(
-        t.accessToken.value,
-        t.issuedTokenType.map(t => t: String),
-        t.tokenType,
-        t.expiresIn,
-        t.scope.map(Scope.render)
-      )
-  }
-
-  /** An error response as it is sent (RFC 6749 section 5.2). */
-  private final case class ErrorBody(error: String, errorDescription: String, errorUri: Option[String])
-
-  private object ErrorBody {
-    given codec: JsonValueCodec[ErrorBody] =
-      JsonCodecMaker.make(CodecMakerConfig.withFieldNameMapper(JsonCodecMaker.enforce_snake_case))
-
-    def from(e: OAuthError): ErrorBody =
-      ErrorBody(e.error.value, allowedChars(e.description), e.uri.map(u => u: String))
-
-    /** RFC 6749 section 5.2: `error_description` MUST NOT include characters outside %x20-21 / %x23-5B / %x5D-7E. A
-      * description can quote the request, so the others, `"` and `\\` included, are written as '?'.
-      */
-    private def allowedChars(s: String): String =
-      s.map(c => if (c >= 0x20 && c <= 0x7e && c != '"' && c != '\\') c else '?')
   }
 }
