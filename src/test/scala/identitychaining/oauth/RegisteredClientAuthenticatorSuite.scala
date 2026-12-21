@@ -11,7 +11,7 @@ import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
 import identitychaining.testkit.TestValues.*
 
-class RegisteredClientsSuite extends CatsEffectSuite {
+class RegisteredClientAuthenticatorSuite extends CatsEffectSuite {
 
   private val jwtClient  = ClientId("client-jwt")
   private val jwtKey     = ecKey("client-jwt-1")
@@ -20,18 +20,16 @@ class RegisteredClientsSuite extends CatsEffectSuite {
 
   private def authenticator(config: ClientAuthenticationConfig = ClientAuthenticationConfig(aIssuer, aTokenEndpoint)) =
     ReplayGuard.inMemory[IO].map { replay =>
-      valid(
-        RegisteredClients.of[IO](
-          config,
+      val registry = valid(
+        ClientRegistry.inMemory[IO](
           List(
             RegisteredClient(clientId, RegisteredCredential.Secret(clientSecret.hash)),
             RegisteredClient(postClient, RegisteredCredential.Secret(postSecret.hash, allowPost = true)),
             RegisteredClient(jwtClient, RegisteredCredential.PrivateKeyJwt(KeySource.Static(jwks(jwtKey))))
-          ),
-          KeyResolver.static[IO],
-          replay
+          )
         )
       )
+      new RegisteredClientAuthenticator[IO](config, registry, KeyResolver.static[IO], replay)
     }
 
   private def assertion(
@@ -148,7 +146,7 @@ class RegisteredClientsSuite extends CatsEffectSuite {
       .map(r => assert(r.exists(_.isDefined), r))
   }
 
-  test("methods lists what registered clients use") {
+  test("methods lists the configured methods, in the enum's order") {
     authenticator().map { auth =>
       assertEquals(
         auth.methods,
@@ -161,14 +159,23 @@ class RegisteredClientsSuite extends CatsEffectSuite {
     }
   }
 
-  test("a client id registered twice is refused") {
-    ReplayGuard.inMemory[IO].map { replay =>
-      val c = RegisteredClient(clientId, RegisteredCredential.Secret(clientSecret.hash))
-      assert(
-        RegisteredClients
-          .of[IO](ClientAuthenticationConfig(aIssuer, aTokenEndpoint), List(c, c), KeyResolver.static[IO], replay)
-          .isLeft
-      )
+  test("a method the config does not accept is refused, even for a client registered for it") {
+    val secretsOnly =
+      ClientAuthenticationConfig(aIssuer, aTokenEndpoint, methods = Set(ClientAuthMethod.SecretBasic))
+    authenticator(secretsOnly).flatMap { auth =>
+      assertEquals(auth.methods, List(ClientAuthMethod.SecretBasic))
+      auth.authenticate(None, jwtForm(assertion())).map { r =>
+        assertEquals(r.left.map(_.error), Left(OAuthErrorCode.InvalidClient))
+      }
     }
   }
+
+  test("an unknown client id fails like a wrong secret") {
+    authenticator().flatMap { auth =>
+      auth.authenticate(Some(BasicCredentials("nobody", clientSecret.value)), TokenRequestForm.of()).map { r =>
+        assertEquals(r.left.map(_.description), Left(Some("client authentication failed")))
+      }
+    }
+  }
+
 }

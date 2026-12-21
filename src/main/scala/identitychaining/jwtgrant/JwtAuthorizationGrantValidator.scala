@@ -19,7 +19,7 @@ import identitychaining.oauth.ReplayGuard
   */
 final class JwtAuthorizationGrantValidator[F[_]: Sync](
     config: JwtAuthorizationGrantConfig,
-    domains: TrustedDomains,
+    domains: TrustedDomainRegistry[F],
     keys: KeyResolver[F],
     replay: ReplayGuard[F]
 ) {
@@ -33,8 +33,11 @@ final class JwtAuthorizationGrantValidator[F[_]: Sync](
         Jose.parse(assertion.value, config.maxAssertionBytes).leftMap(JwtAuthorizationGrantError.Malformed(_))
       )
       iss = Option(c.getIssuer).getOrElse("")
-      domain <- EitherT.fromOption[F](domains.forIssuer(iss), JwtAuthorizationGrantError.UntrustedIssuer(iss))
-      _      <- EitherT.cond[F](
+      domain <- EitherT.fromOptionF(
+        IssuerId.option(iss).flatTraverse(domains.forIssuer),
+        JwtAuthorizationGrantError.UntrustedIssuer(iss)
+      )
+      _ <- EitherT.cond[F](
         domain.expectedType.accepts(jwt.getHeader),
         (),
         JwtAuthorizationGrantError.WrongType(Option(jwt.getHeader.getType).map(_.getType))

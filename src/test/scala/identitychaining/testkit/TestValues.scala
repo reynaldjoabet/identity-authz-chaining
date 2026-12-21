@@ -53,13 +53,16 @@ object TestValues {
 
   def clientsAt(issuer: IssuerId, tokenEndpoint: HttpsUrl, extra: RegisteredClient*): IO[ClientAuthenticator[IO]] =
     ReplayGuard.inMemory[IO].map { replay =>
-      valid(
-        RegisteredClients.of[IO](
-          ClientAuthenticationConfig(issuer, tokenEndpoint),
-          RegisteredClient(clientId, RegisteredCredential.Secret(clientSecret.hash)) :: extra.toList,
-          KeyResolver.static[IO],
-          replay
+      val registry = valid(
+        ClientRegistry.inMemory[IO](
+          RegisteredClient(clientId, RegisteredCredential.Secret(clientSecret.hash)) :: extra.toList
         )
+      )
+      new RegisteredClientAuthenticator[IO](
+        ClientAuthenticationConfig(issuer, tokenEndpoint),
+        registry,
+        KeyResolver.static[IO],
+        replay
       )
     }
 

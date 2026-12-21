@@ -197,10 +197,10 @@ class TokenExchangeEndpointSuite extends CatsEffectSuite {
       .map(expectError(_, "unsupported_grant_type"))
   }
 
-  test("TargetDomains refuses ambiguous configuration") {
+  test("TargetDomainRegistry.inMemory refuses ambiguous configuration") {
     val clash = TargetDomain(DomainId("c"), bIssuer, resources = Set(bAsResource))
-    assert(TargetDomains.of(List(targetB, clash)).isLeft)
-    assert(TargetDomains.of(List(targetB, targetB)).isLeft)
-    assert(TargetDomains.of(List(TargetDomain(DomainId("c"), bIssuer))).isLeft)
+    assert(TargetDomainRegistry.inMemory[IO](List(targetB, clash)).isLeft)
+    assert(TargetDomainRegistry.inMemory[IO](List(targetB, targetB)).isLeft)
+    assert(TargetDomainRegistry.inMemory[IO](List(TargetDomain(DomainId("c"), bIssuer))).isLeft)
   }
 }

@@ -32,7 +32,12 @@ object DomainB {
         new JwtAuthorizationGrantEndpoint[IO](
           config,
           clients,
-          new JwtAuthorizationGrantValidator[IO](config, valid(TrustedDomains.of(domains)), keys, replay),
+          new JwtAuthorizationGrantValidator[IO](
+            config,
+            valid(TrustedDomainRegistry.inMemory[IO](domains)),
+            keys,
+            replay
+          ),
           subjects,
           AuthorizationPolicy.domainLimits[IO],
           new JwtAccessTokenIssuer[IO](config, signingKey(bKey))

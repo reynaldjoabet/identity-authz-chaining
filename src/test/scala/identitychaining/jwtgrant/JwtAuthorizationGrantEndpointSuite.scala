@@ -166,7 +166,7 @@ class JwtAuthorizationGrantEndpointSuite extends CatsEffectSuite {
     }
   }
 
-  test("TrustedDomains refuses an issuer trusted twice") {
-    assert(TrustedDomains.of(List(trustedA, trustedA.copy(id = DomainId("a2")))).isLeft)
+  test("TrustedDomainRegistry.inMemory refuses an issuer trusted twice") {
+    assert(TrustedDomainRegistry.inMemory[IO](List(trustedA, trustedA.copy(id = DomainId("a2")))).isLeft)
   }
 }

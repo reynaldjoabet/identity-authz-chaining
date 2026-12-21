@@ -22,7 +22,7 @@ import identitychaining.oauth.*
 final class TokenExchangeEndpoint[F[_]: Sync](
     config: TokenExchangeConfig,
     clients: ClientAuthenticator[F],
-    targets: TargetDomains,
+    targets: TargetDomainRegistry[F],
     subjectTokens: SubjectTokenValidator[F],
     transcription: ClaimsTranscription[F],
     grants: JwtAuthorizationGrantIssuer[F]
@@ -49,11 +49,8 @@ final class TokenExchangeEndpoint[F[_]: Sync](
         OAuthError.invalidClient("client authentication is required", basic.isDefined)
       )
       request <- EitherT.fromEither[F](TokenExchangeRequest.from(form))
-      target  <- EitherT.fromEither[F](
-        targets
-          .resolve(request.resource, request.audience)
-          .leftMap(e => OAuthError.invalidTarget(e).copy(uri = config.errorUri))
-      )
+      target  <- EitherT(resolveTarget(request.resource, request.audience))
+        .leftMap(e => OAuthError.invalidTarget(e).copy(uri = config.errorUri))
       // A public client is named by its client_id, which it is not proven to own.
       clientId <- EitherT.fromEither[F](requesterOf(client, form))
       _        <- EitherT.cond[F](
@@ -84,6 +81,26 @@ final class TokenExchangeEndpoint[F[_]: Sync](
     form.required("grant_type").flatMap { g =>
       Either.cond(g == grantType.value, (), OAuthError.unsupportedGrantType(s"unsupported grant_type $g"))
     }
+
+  /** The domain a request names. RFC 8693 lets a request name its target with `resource`, `audience` or both; RFC 10092
+    * requires one of them (section 2.3.1). If both are sent they must name the same domain.
+    */
+  private def resolveTarget(
+      resource: Option[ResourceUri],
+      audience: Option[Audience]
+  ): F[Either[String, TargetDomain]] = {
+    val byR = resource.traverse(r => targets.forResource(r).map(_.toRight(s"resource $r is not a known domain")))
+    val byA = audience.traverse(a => targets.forAudience(a).map(_.toRight(s"audience $a is not a known domain")))
+    (byR, byA).mapN { (fromResource, fromAudience) =>
+      (fromResource.sequence, fromAudience.sequence).tupled.flatMap {
+        case (None, None)                       => Left("resource or audience is required")
+        case (Some(d), None)                    => Right(d)
+        case (None, Some(d))                    => Right(d)
+        case (Some(r), Some(a)) if r.id == a.id => Right(r)
+        case (Some(_), Some(_))                 => Left("resource and audience name different domains")
+      }
+    }
+  }
 
   private def requesterOf(
       client: Option[AuthenticatedClient],

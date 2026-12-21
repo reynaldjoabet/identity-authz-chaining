@@ -10,28 +10,21 @@ import identitychaining.jwt.{ExpectedJwtType, Jose}
 import identitychaining.keys.{KeyResolver, KeySource}
 import identitychaining.model.*
 
-/** Authenticates the clients registered with this AS, with a client secret or `private_key_jwt`.
+/** Authenticates the clients in `registry` with a client secret or `private_key_jwt`, of the methods the config allows.
   *
   * Every failure is the same `invalid_client` to the client, so the answer does not reveal whether a client id exists.
   * A client MUST NOT use more than one method in a request (RFC 6749 section 2.3).
   */
-final class RegisteredClients[F[_]: Sync](
+final class RegisteredClientAuthenticator[F[_]: Sync](
     config: ClientAuthenticationConfig,
-    clients: Map[ClientId, RegisteredClient],
+    registry: ClientRegistry[F],
     keys: KeyResolver[F],
     replay: ReplayGuard[F]
 ) extends ClientAuthenticator[F] {
 
   private type Result[A] = EitherT[F, OAuthError, A]
 
-  def methods: List[ClientAuthMethod] = {
-    val used = clients.values.toList.flatMap(_.credential match {
-      case RegisteredCredential.Secret(_, post) =>
-        ClientAuthMethod.SecretBasic :: (if (post) List(ClientAuthMethod.SecretPost) else Nil)
-      case RegisteredCredential.PrivateKeyJwt(_) => List(ClientAuthMethod.PrivateKeyJwt)
-    })
-    ClientAuthMethod.values.toList.filter(used.contains)
-  }
+  def methods: List[ClientAuthMethod] = ClientAuthMethod.values.toList.filter(config.methods.contains)
 
   def authenticate(
       basic: Option[BasicCredentials],
@@ -56,10 +49,14 @@ final class RegisteredClients[F[_]: Sync](
           EitherT.leftT[F, Option[AuthenticatedClient]](
             OAuthError.invalidRequest("the client used more than one authentication method")
           )
+        case method :: Nil if !config.methods.contains(method) =>
+          EitherT.leftT[F, Option[AuthenticatedClient]](
+            OAuthError.invalidClient(s"${method.value} is not supported", usedBasic)
+          )
         case method :: Nil =>
           val checked: Result[AuthenticatedClient] = method match {
-            case ClientAuthMethod.SecretBasic   => EitherT.fromEither[F](secretBasic(basic, formId, failed))
-            case ClientAuthMethod.SecretPost    => EitherT.fromEither[F](secretPost(form, formId, failed))
+            case ClientAuthMethod.SecretBasic   => secretBasic(basic, formId, failed)
+            case ClientAuthMethod.SecretPost    => secretPost(form, formId, failed)
             case ClientAuthMethod.PrivateKeyJwt => privateKeyJwt(form, formId, failed)
           }
           checked.map(Option(_))
@@ -72,10 +69,10 @@ final class RegisteredClients[F[_]: Sync](
       basic: Option[BasicCredentials],
       formId: Option[String],
       failed: OAuthError
-  ): Either[OAuthError, AuthenticatedClient] =
+  ): Result[AuthenticatedClient] =
     for {
-      creds <- basic.toRight(failed)
-      _     <- Either.cond(
+      creds <- EitherT.fromOption[F](basic, failed)
+      _     <- EitherT.cond[F](
         formId.forall(_ == creds.username),
         (),
         OAuthError.invalidRequest("client_id differs from the Authorization header")
@@ -87,21 +84,27 @@ final class RegisteredClients[F[_]: Sync](
       form: TokenRequestForm,
       formId: Option[String],
       failed: OAuthError
-  ): Either[OAuthError, AuthenticatedClient] =
+  ): Result[AuthenticatedClient] =
     for {
-      id     <- formId.toRight(OAuthError.invalidRequest("client_secret needs client_id"))
-      secret <- form.required("client_secret")
+      id     <- EitherT.fromOption[F](formId, OAuthError.invalidRequest("client_secret needs client_id"))
+      secret <- EitherT.fromEither[F](form.required("client_secret"))
       _      <- checkSecret(id, secret, viaPost = true, failed)
     } yield AuthenticatedClient(ClientId.assume(id), ClientAuthMethod.SecretPost)
 
   /** The id is only used once it names a registered client, so `assume` above is safe. */
-  private def checkSecret(id: String, secret: String, viaPost: Boolean, failed: OAuthError): Either[OAuthError, Unit] =
-    (ClientId.option(id).flatMap(clients.get).map(_.credential), ClientSecret.either(secret).toOption) match {
-      case (Some(RegisteredCredential.Secret(hash, allowPost)), Some(s))
-          if (!viaPost || allowPost) && hash.matches(s) =>
-        Right(())
-      case _ => Left(failed)
-    }
+  private def checkSecret(id: String, secret: String, viaPost: Boolean, failed: OAuthError): Result[Unit] =
+    EitherT(find(id).map { registered =>
+      (registered.map(_.credential), ClientSecret.either(secret).toOption) match {
+        case (Some(RegisteredCredential.Secret(hash, allowPost)), Some(s))
+            if (!viaPost || allowPost) && hash.matches(s) =>
+          Right(())
+        case _ => Left(failed)
+      }
+    })
+
+  /** None for an id that is not well formed, which no client can have. */
+  private def find(id: String): F[Option[RegisteredClient]] =
+    ClientId.option(id).flatTraverse(registry.find)
 
   /** RFC 7523 section 3 for client assertions, with RFC 7521 section 4.2 and RFC 10070. */
   private def privateKeyJwt(
@@ -119,7 +122,7 @@ final class RegisteredClients[F[_]: Sync](
       )
       raw        <- EitherT.fromEither[F](form.required("client_assertion"))
       (jwt, c)   <- EitherT.fromEither[F](Jose.parse(raw, config.maxAssertionBytes).leftMap(_ => failed))
-      registered <- EitherT.fromEither[F](clientOf(c, formId, failed))
+      registered <- clientOf(c, formId, failed)
       source     <- EitherT.fromEither[F](registered.credential match {
         case RegisteredCredential.PrivateKeyJwt(source) => Right(source)
         case RegisteredCredential.Secret(_, _)          => Left(failed)
@@ -141,16 +144,16 @@ final class RegisteredClients[F[_]: Sync](
       c: JWTClaimsSet,
       formId: Option[String],
       failed: OAuthError
-  ): Either[OAuthError, RegisteredClient] = {
+  ): Result[RegisteredClient] = {
     val iss = Option(c.getIssuer)
     for {
-      _ <- Either.cond(iss.isDefined && iss == Option(c.getSubject), (), failed)
-      _ <- Either.cond(
+      _ <- EitherT.cond[F](iss.isDefined && iss == Option(c.getSubject), (), failed)
+      _ <- EitherT.cond[F](
         formId.forall(iss.contains),
         (),
         OAuthError.invalidRequest("client_id differs from the client assertion")
       )
-      reg <- iss.flatMap(ClientId.option).flatMap(clients.get).toRight(failed)
+      reg <- EitherT.fromOptionF(iss.flatTraverse(find), failed)
     } yield reg
   }
 
@@ -191,23 +194,5 @@ final class RegisteredClients[F[_]: Sync](
     private val explicit                                      = ExpectedJwtType.Explicit("client-authentication+jwt")
     def accepts(header: com.nimbusds.jose.JWSHeader): Boolean =
       explicit.accepts(header) || ExpectedJwtType.Untyped.accepts(header)
-  }
-}
-
-object RegisteredClients {
-
-  /** Refuses two registrations with the same id. */
-  def of[F[_]: Sync](
-      config: ClientAuthenticationConfig,
-      clients: List[RegisteredClient],
-      keys: KeyResolver[F],
-      replay: ReplayGuard[F]
-  ): Either[String, RegisteredClients[F]] = {
-    val dupes = clients.groupBy(_.id).collect { case (id, rs) if rs.sizeIs > 1 => id }
-    Either.cond(
-      dupes.isEmpty,
-      new RegisteredClients[F](config, clients.map(c => c.id -> c).toMap, keys, replay),
-      s"client ids registered more than once: ${dupes.toList.sorted[String].mkString(", ")}"
-    )
   }
 }

@@ -35,7 +35,7 @@ object DomainA {
       new TokenExchangeEndpoint[IO](
         config,
         clients,
-        valid(TargetDomains.of(targets)),
+        valid(TargetDomainRegistry.inMemory[IO](targets)),
         new SelfIssuedAccessTokenValidator[IO](
           aIssuer,
           KeySource.Static(jwks(aKey)),

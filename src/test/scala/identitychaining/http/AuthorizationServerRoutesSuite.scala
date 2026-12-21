@@ -31,7 +31,10 @@ class AuthorizationServerRoutesSuite extends CatsEffectSuite {
       val md = readFromString[AuthorizationServerMetadata](body)
       assertEquals(md.identityChainingRequestedTokenTypesSupported, Some(List(TokenTypeId.Jwt)))
       assertEquals(md.grantTypesSupported, List(GrantType.TokenExchange.value))
-      assertEquals(md.tokenEndpointAuthMethodsSupported, Some(List("client_secret_basic")))
+      assertEquals(
+        md.tokenEndpointAuthMethodsSupported,
+        Some(List("client_secret_basic", "client_secret_post", "private_key_jwt"))
+      )
       assert(body.contains("\"identity_chaining_requested_token_types_supported\""), body)
     }
   }
