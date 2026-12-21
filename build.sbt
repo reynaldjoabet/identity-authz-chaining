@@ -19,6 +19,13 @@ ThisBuild / scalacOptions := Seq(
   "-Xmax-inlines:64"
 )
 
+// Tell the compiler that source paths in SemanticDB files (used by Metals for find references,
+// rename, etc.) are relative to this project folder.
+// Without it, Scala 3 uses the folder the compiler runs in. With sbt that is the project folder too,
+// so the output is the same, but Metals Doctor can't know that and shows a Semanticdb warning.
+// Setting it also keeps the paths right if the compiler ever runs from another folder.
+ThisBuild / semanticdbOptions ++= Seq("-sourceroot", (ThisBuild / baseDirectory).value.getAbsolutePath)
+
 lazy val root = (project in file("."))
   .settings(
     name := "identity-authz-chaining",
