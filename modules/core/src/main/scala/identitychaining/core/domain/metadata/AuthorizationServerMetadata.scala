@@ -2,7 +2,9 @@ package identitychaining.core.domain.metadata
 
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
+import io.github.iltotore.iron.jsoniter.given
 
+import identitychaining.core.domain.*
 import identitychaining.core.json.makerConfig
 
 /** Authorization server metadata (RFC 8414 section 2) for an AS of either domain, or of both. An AS made with this
@@ -13,9 +15,9 @@ import identitychaining.core.json.makerConfig
   *   A's AS only.
   */
 final case class AuthorizationServerMetadata(
-    issuer: String,
-    tokenEndpoint: String,
-    jwksUri: Option[String],
+    issuer: IssuerId,
+    tokenEndpoint: HttpsUrl,
+    jwksUri: Option[HttpsUrl],
     grantTypesSupported: List[String],
     tokenEndpointAuthMethodsSupported: Option[List[String]],
     tokenEndpointAuthSigningAlgValuesSupported: Option[List[String]],

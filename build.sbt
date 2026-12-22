@@ -69,7 +69,7 @@ lazy val core = project
   .in(file("modules/core"))
   .settings(
     name := "identity-authz-chaining-core",
-    libraryDependencies ++= Seq(jsoniterCore, jsonMacros, iron, nimbusJoseJwt, munit % Test)
+    libraryDependencies ++= Seq(jsoniterCore, jsonMacros, iron, ironJsoniter, nimbusJoseJwt, munit % Test)
   )
 
 /** Client authentication at a token endpoint (RFC 6749 section 2.3, RFC 7523, RFC 10070). */

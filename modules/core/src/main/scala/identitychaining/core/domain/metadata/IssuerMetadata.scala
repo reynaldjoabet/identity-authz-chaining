@@ -5,8 +5,9 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.*
 
 import identitychaining.core.json.{makerConfig, readJson}
 
-// The fields are plain strings because these are read from the network. A derived codec would not check a refined
-// type's constraint, so each reader checks the fields it uses. Unknown fields are ignored.
+// The fields are plain strings, and each reader checks the ones it uses. With refined types, one bad field would refuse
+// the whole document: a client that needs only `token_endpoint` would fail on a bad `jwks_uri`. Unknown fields are
+// ignored.
 
 /** The fields of another AS's metadata (RFC 8414 section 2) that identity chaining reads. */
 final case class IssuerMetadata(

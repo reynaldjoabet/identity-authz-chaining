@@ -45,6 +45,9 @@ object Dependencies {
   // Refined types for the domain model.
   lazy val iron = "io.github.iltotore" %% "iron" % Version.iron
 
+  // jsoniter codecs for refined types, which check what they read. Needs `import io.github.iltotore.iron.jsoniter.given`.
+  lazy val ironJsoniter = "io.github.iltotore" %% "iron-jsoniter" % Version.iron
+
   // Logging: the modules use the API only; the apps add the SLF4J bridge and Logback.
   lazy val log4catsCore    = "org.typelevel" %% "log4cats-core"   % Version.log4cats
   lazy val log4catsSlf4j   = "org.typelevel" %% "log4cats-slf4j"  % Version.log4cats

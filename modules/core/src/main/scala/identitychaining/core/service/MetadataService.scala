@@ -31,7 +31,7 @@ object MetadataService {
     AuthorizationServerMetadata(
       issuer = issuer,
       tokenEndpoint = tokenEndpoint,
-      jwksUri = jwksUri.map(u => u: String),
+      jwksUri = jwksUri,
       grantTypesSupported = grants,
       tokenEndpointAuthMethodsSupported = Option.when(methods.nonEmpty)(methods.map(_.value)),
       tokenEndpointAuthSigningAlgValuesSupported = Option.when(methods.contains(ClientAuthMethod.PrivateKeyJwt))(
