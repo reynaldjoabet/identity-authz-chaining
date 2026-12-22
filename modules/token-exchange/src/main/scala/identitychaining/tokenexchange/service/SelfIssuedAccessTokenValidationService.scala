@@ -10,8 +10,7 @@ import scala.concurrent.duration.*
 import identitychaining.core.domain.*
 import identitychaining.core.domain.jwt.ExpectedJwtType
 import identitychaining.core.domain.keys.KeySource
-import identitychaining.core.service.JwtService
-import identitychaining.core.service.ports.KeyResolutionService
+import identitychaining.core.service.{JwtService, KeyResolutionService}
 import identitychaining.tokenexchange.domain.{SubjectTokenError, ValidatedSubjectToken}
 
 /** Accepts JWT access tokens (RFC 9068) that this AS issued, as the `subject_token` of an exchange.

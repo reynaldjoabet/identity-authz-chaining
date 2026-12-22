@@ -7,7 +7,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import identitychaining.clientauth.service.ClientAuthenticationService
 import identitychaining.core.domain.jwtgrant.{AccessTokenRequest, AccessTokenResponse}
 import identitychaining.core.domain.oauth.{AccessTokenType, BasicCredentials, GrantType, OAuthError, TokenRequestForm}
-import identitychaining.core.service.ports.GrantTypeService
+import identitychaining.core.service.GrantTypeService
 import identitychaining.jwtgrant.config.JwtAuthorizationGrantConfig
 import identitychaining.jwtgrant.domain.{JwtAuthorizationGrantError, PolicyDenial, ValidatedJwtAuthorizationGrant}
 

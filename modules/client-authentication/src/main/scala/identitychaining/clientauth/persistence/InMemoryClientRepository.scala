@@ -4,10 +4,10 @@ import cats.Applicative
 import cats.syntax.all.*
 
 import identitychaining.clientauth.domain.RegisteredClient
-import identitychaining.clientauth.service.ports.ClientRepository
+import identitychaining.clientauth.service.ClientRepository
 import identitychaining.core.domain.*
 
-/** A [[identitychaining.clientauth.service.ports.ClientRepository]] of clients fixed in configuration. */
+/** A [[identitychaining.clientauth.service.ClientRepository]] of clients fixed in configuration. */
 final class InMemoryClientRepository[F[_]: Applicative] private (clients: List[RegisteredClient])
     extends ClientRepository[F] {
   private val byId = clients.map(c => c.id -> c).toMap

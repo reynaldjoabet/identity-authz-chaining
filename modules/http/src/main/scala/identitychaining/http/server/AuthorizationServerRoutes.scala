@@ -26,7 +26,7 @@ import scala.util.Try
 import identitychaining.core.domain.*
 import identitychaining.core.domain.metadata.AuthorizationServerMetadata
 import identitychaining.core.domain.oauth.{OAuthError, TokenRequestForm}
-import identitychaining.core.service.ports.GrantTypeService
+import identitychaining.core.service.GrantTypeService
 
 /** The token endpoint, the metadata and the JWK Set of an AS, at the URLs its metadata advertises:
   *

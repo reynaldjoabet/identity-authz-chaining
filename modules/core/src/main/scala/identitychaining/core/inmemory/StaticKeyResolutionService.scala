@@ -5,7 +5,7 @@ import cats.syntax.all.*
 
 import identitychaining.core.domain.*
 import identitychaining.core.domain.keys.KeySource
-import identitychaining.core.service.ports.KeyResolutionService
+import identitychaining.core.service.KeyResolutionService
 
 /** Serves only [[identitychaining.core.domain.keys.KeySource.Static]] keys, entered by an administrator: no I/O. A
   * [[identitychaining.core.domain.keys.KeySource.Remote]] is an error, so use it where every party's keys are entered

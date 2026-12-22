@@ -5,9 +5,9 @@ import cats.syntax.all.*
 
 import identitychaining.core.domain.*
 import identitychaining.tokenexchange.domain.TargetDomain
-import identitychaining.tokenexchange.service.ports.TargetDomainRepository
+import identitychaining.tokenexchange.service.TargetDomainRepository
 
-/** A [[identitychaining.tokenexchange.service.ports.TargetDomainRepository]] of domains fixed in configuration. */
+/** A [[identitychaining.tokenexchange.service.TargetDomainRepository]] of domains fixed in configuration. */
 final class InMemoryTargetDomainRepository[F[_]: Applicative] private (domains: List[TargetDomain])
     extends TargetDomainRepository[F] {
   private val byResource = domains.flatMap(d => d.resources.toList.map(_ -> d)).toMap

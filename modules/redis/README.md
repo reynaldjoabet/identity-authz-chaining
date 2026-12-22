@@ -5,7 +5,7 @@ what goes in it.
 
 | Adapter | Port | For |
 |---|---|---|
-| `RedisReplayProtectionService` | `core.service.ports.ReplayProtectionService` | several instances of an AS behind a load balancer, sharing one replay store |
+| `RedisReplayProtectionService` | `core.service.ReplayProtectionService` | several instances of an AS behind a load balancer, sharing one replay store |
 
 Until it exists, each AS runs as one instance with `core.inmemory.InMemoryReplayProtectionService`
 ([ADR 9](../../docs/adr/0009-in-memory-adapters-single-instance.md)).

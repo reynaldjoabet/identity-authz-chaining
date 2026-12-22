@@ -5,9 +5,9 @@ import cats.syntax.all.*
 
 import identitychaining.core.domain.*
 import identitychaining.jwtgrant.domain.TrustedDomain
-import identitychaining.jwtgrant.service.ports.TrustedDomainRepository
+import identitychaining.jwtgrant.service.TrustedDomainRepository
 
-/** A [[identitychaining.jwtgrant.service.ports.TrustedDomainRepository]] of domains fixed in configuration. */
+/** A [[identitychaining.jwtgrant.service.TrustedDomainRepository]] of domains fixed in configuration. */
 final class InMemoryTrustedDomainRepository[F[_]: Applicative] private (domains: List[TrustedDomain])
     extends TrustedDomainRepository[F] {
   private val byIssuer = domains.map(d => d.issuer -> d).toMap

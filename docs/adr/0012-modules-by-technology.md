@@ -1,6 +1,6 @@
 # 12. Pure modules in the middle, one adapter module per technology
 
-Status: accepted, 2026-12-22
+Status: accepted, 2026-12-22; `service/ports` superseded by [14](0014-ports-next-to-services.md)
 
 ## Context
 

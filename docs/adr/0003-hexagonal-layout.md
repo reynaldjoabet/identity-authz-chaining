@@ -1,6 +1,6 @@
 # 3. Ports and adapters inside each module
 
-Status: accepted, 2026-12-22; where adapters live superseded by [12](0012-modules-by-technology.md)
+Status: accepted, 2026-12-22; where adapters live superseded by [12](0012-modules-by-technology.md), `service.ports` by [14](0014-ports-next-to-services.md)
 
 ## Context
 

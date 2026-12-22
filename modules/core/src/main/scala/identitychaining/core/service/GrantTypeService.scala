@@ -1,4 +1,4 @@
-package identitychaining.core.service.ports
+package identitychaining.core.service
 
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 

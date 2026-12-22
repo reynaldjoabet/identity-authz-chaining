@@ -10,8 +10,7 @@ import org.typelevel.log4cats.LoggerFactory
 import identitychaining.clientauth.service.ClientAuthenticationService
 import identitychaining.core.domain.*
 import identitychaining.core.domain.keys.{KeySource, RemoteKeyLocation}
-import identitychaining.core.service.MetadataService
-import identitychaining.core.service.ports.GrantTypeService
+import identitychaining.core.service.{GrantTypeService, MetadataService}
 import identitychaining.http.client.HttpKeyResolutionService
 import identitychaining.http.server.AuthorizationServerRoutes
 import identitychaining.testkit.DomainA.*

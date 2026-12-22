@@ -5,9 +5,9 @@ what goes in it.
 
 | Adapter | Port | Table |
 |---|---|---|
-| `PostgresClientRepository` | `clientauth.service.ports.ClientRepository` | `registered_client` |
-| `PostgresTargetDomainRepository` | `tokenexchange.service.ports.TargetDomainRepository` | `target_domain`, `target_domain_resource`, `target_domain_audience` |
-| `PostgresTrustedDomainRepository` | `jwtgrant.service.ports.TrustedDomainRepository` | `trusted_domain` |
+| `PostgresClientRepository` | `clientauth.service.ClientRepository` | `registered_client` |
+| `PostgresTargetDomainRepository` | `tokenexchange.service.TargetDomainRepository` | `target_domain`, `target_domain_resource`, `target_domain_audience` |
+| `PostgresTrustedDomainRepository` | `jwtgrant.service.TrustedDomainRepository` | `trusted_domain` |
 
 Until it exists, registrations come from the registrations file, through the `InMemory*Repository` adapters in each
 feature module's `persistence` package.

@@ -1,4 +1,4 @@
-package identitychaining.jwtgrant.service.ports
+package identitychaining.jwtgrant.service
 
 import identitychaining.core.domain.*
 import identitychaining.jwtgrant.domain.TrustedDomain

@@ -8,13 +8,11 @@ import java.time.Instant
 
 import identitychaining.clientauth.config.ClientAuthenticationConfig
 import identitychaining.clientauth.domain.{AuthenticatedClient, RegisteredClient, RegisteredCredential}
-import identitychaining.clientauth.service.ports.ClientRepository
 import identitychaining.core.domain.*
 import identitychaining.core.domain.jwt.ExpectedJwtType
 import identitychaining.core.domain.keys.KeySource
 import identitychaining.core.domain.oauth.{BasicCredentials, ClientAuthMethod, OAuthError, TokenRequestForm}
-import identitychaining.core.service.JwtService
-import identitychaining.core.service.ports.{KeyResolutionService, ReplayProtectionService}
+import identitychaining.core.service.{JwtService, KeyResolutionService, ReplayProtectionService}
 
 /** Authenticates the clients in `repository` with a client secret or `private_key_jwt`, of the methods the config
   * allows.

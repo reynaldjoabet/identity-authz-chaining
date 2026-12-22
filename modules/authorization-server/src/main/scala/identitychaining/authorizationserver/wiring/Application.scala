@@ -15,8 +15,7 @@ import identitychaining.clientauth.service.{ClientAuthenticationService, Registe
 import identitychaining.core.domain.*
 import identitychaining.core.domain.keys.KeySource
 import identitychaining.core.inmemory.InMemoryReplayProtectionService
-import identitychaining.core.service.MetadataService
-import identitychaining.core.service.ports.{GrantTypeService, KeyResolutionService, ReplayProtectionService}
+import identitychaining.core.service.{GrantTypeService, KeyResolutionService, MetadataService, ReplayProtectionService}
 import identitychaining.http.client.HttpKeyResolutionService
 import identitychaining.http.server.{AuthorizationServerRoutes, HealthRoutes}
 import identitychaining.jwtgrant.config.JwtAuthorizationGrantConfig

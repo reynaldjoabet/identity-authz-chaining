@@ -11,7 +11,7 @@ import identitychaining.core.domain.*
 import identitychaining.core.domain.keys.KeySource
 import identitychaining.core.domain.oauth.{GrantType, TokenRequestForm}
 import identitychaining.core.inmemory.{InMemoryReplayProtectionService, StaticKeyResolutionService}
-import identitychaining.core.service.ports.KeyResolutionService
+import identitychaining.core.service.KeyResolutionService
 import identitychaining.jwtgrant.config.JwtAuthorizationGrantConfig
 import identitychaining.jwtgrant.domain.TrustedDomain
 import identitychaining.jwtgrant.persistence.InMemoryTrustedDomainRepository

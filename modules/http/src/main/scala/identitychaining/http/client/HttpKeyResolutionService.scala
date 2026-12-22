@@ -15,11 +15,10 @@ import org.http4s.client.Client
 import identitychaining.core.domain.*
 import identitychaining.core.domain.keys.{KeySource, RemoteKeyLocation}
 import identitychaining.core.domain.metadata.IssuerMetadata
-import identitychaining.core.service.WellKnownService
-import identitychaining.core.service.ports.KeyResolutionService
+import identitychaining.core.service.{KeyResolutionService, WellKnownService}
 
-/** The [[identitychaining.core.service.ports.KeyResolutionService]] adapter that fetches JWK Set URLs and issuer
-  * metadata over HTTPS. Build it with [[HttpKeyResolutionService.make]] or [[HttpKeyResolutionService.ember]].
+/** The [[identitychaining.core.service.KeyResolutionService]] adapter that fetches JWK Set URLs and issuer metadata
+  * over HTTPS. Build it with [[HttpKeyResolutionService.make]] or [[HttpKeyResolutionService.ember]].
   */
 final class HttpKeyResolutionService[F[_]: Async] private (
     logger: StructuredLogger[F],
@@ -199,8 +198,8 @@ object HttpKeyResolutionService {
     * @param ttl
     *   how long fetched keys are used before fetching again
     * @param minRefreshInterval
-    *   [[identitychaining.core.service.ports.KeyResolutionService.refresh]] does not fetch more often than this, so
-    *   unknown `kid`s cannot make this AS hammer the other party. It is also the wait after a failed fetch.
+    *   [[identitychaining.core.service.KeyResolutionService.refresh]] does not fetch more often than this, so unknown
+    *   `kid`s cannot make this AS hammer the other party. It is also the wait after a failed fetch.
     * @param fetchTimeout
     *   how long one HTTP request may take; fetching through issuer metadata makes two or three
     * @param maxStale

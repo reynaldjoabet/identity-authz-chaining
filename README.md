@@ -44,14 +44,14 @@ cannot reach any I/O library, and code that crosses roles does not compile
 | `it` | test only | all | End-to-end tests: the client chaining through both roles over an in-memory network |
 | `modules/postgres`, `modules/redis` | not built yet | | A README each, saying which adapters go there |
 
-Inside every module the code is in ports and adapters ([ADR 3](docs/adr/0003-hexagonal-layout.md)); for example:
+Inside every module the code is in ports and adapters ([ADR 3](docs/adr/0003-hexagonal-layout.md), [ADR 14](docs/adr/0014-ports-next-to-services.md)); for example:
 
 ```
 modules/jwt-grant/src/main/scala/identitychaining/jwtgrant/
 ├── domain/       TrustedDomain, ValidatedJwtAuthorizationGrant, ...    data and invariants
 ├── config/       JwtAuthorizationGrantConfig                           settings
 ├── service/      AccessTokenService, ...                               business rules
-│   └── ports/    TrustedDomainRepository                               what services need
+│                 TrustedDomainRepository                               what they need from outside
 └── persistence/  InMemoryTrustedDomainRepository                       adapter, no library
 ```
 
@@ -70,9 +70,9 @@ and iron. Each file holds one type and its companion; a refined type's iron cons
 | JWT authorization grant | `tokenexchange.service.JwtAuthorizationGrantIssuanceService` | `iss`, `sub`, one `aud` for B's AS, `iat`, `exp` (60 s, never past the `subject_token`), `jti`, `scope`, `client_id` (RFC 8693 4.3), transcribed claims |
 | Grant validation | `jwtgrant.service.JwtAuthorizationGrantValidationService` | AS of domain B (section 2.4.2): the RFC 7523 section 3 checks, `typ`, algorithm, single `aud`, lifetime, single use by `jti` |
 | Access token request with the grant | `jwtgrant.service.AccessTokenService` | Authenticates the client (5.5), validates the grant, maps the subject (MUST deny if unknown), applies policy, issues an access token with no refresh token (5.4) |
-| Trusted domains | `jwtgrant.service.ports.TrustedDomainRepository`, `core.service.ports.KeyResolutionService` with `StaticKeyResolutionService` and `http.client.HttpKeyResolutionService` | Keys entered by hand or fetched from `jwks_uri` through RFC 8414 or OIDC metadata, cached, throttled, kept through outages |
+| Trusted domains | `jwtgrant.service.TrustedDomainRepository`, `core.service.KeyResolutionService` with `StaticKeyResolutionService` and `http.client.HttpKeyResolutionService` | Keys entered by hand or fetched from `jwks_uri` through RFC 8414 or OIDC metadata, cached, throttled, kept through outages |
 | Claims transcription | `tokenexchange.service.ClaimsTranscriptionService`, `jwtgrant.service.SubjectTranscriptionService`, `jwtgrant.service.AuthorizationPolicyService` | Subject mapping, claim filtering and scope narrowing (section 2.5), on both sides |
-| Client authentication | `clientauth.service.RegisteredClientAuthenticationService`, `clientauth.service.ports.ClientRepository` | `client_secret_basic`, `client_secret_post`, `private_key_jwt` (with RFC 10070's `aud`), of the methods the config accepts |
+| Client authentication | `clientauth.service.RegisteredClientAuthenticationService`, `clientauth.service.ClientRepository` | `client_secret_basic`, `client_secret_post`, `private_key_jwt` (with RFC 10070's `aud`), of the methods the config accepts |
 | Token requests and responses | `core.domain.tokenexchange.TokenExchangeRequest` and `TokenExchangeResponse`, `core.domain.jwtgrant.AccessTokenRequest` and `AccessTokenResponse` | RFC 8693 sections 2.1 and 2.2.1 (the exchange; the grant comes back with `issued_token_type` JWT and `token_type` `N_A`), RFC 7523 section 2.1 and RFC 6749 section 5.1 (the access token, no refresh token); the client writes the requests and reads the responses, the endpoints the other way round |
 | Metadata | `core.service.MetadataService`, `core.service.WellKnownService`, `core.domain.metadata.AuthorizationServerMetadata` | RFC 8414, with `identity_chaining_requested_token_types_supported` (section 3) on A's AS; only what this AS supports is published. The well-known URLs of RFC 8414 section 3, OIDC Discovery and RFC 9728 section 3 |
 | http4s routes | `http.server.AuthorizationServerRoutes` | Token endpoint (dispatch by `grant_type`), metadata and JWK Set, at the URLs the metadata advertises |

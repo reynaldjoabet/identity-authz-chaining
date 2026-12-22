@@ -1,4 +1,4 @@
-package identitychaining.tokenexchange.service.ports
+package identitychaining.tokenexchange.service
 
 import identitychaining.core.domain.*
 import identitychaining.tokenexchange.domain.TargetDomain

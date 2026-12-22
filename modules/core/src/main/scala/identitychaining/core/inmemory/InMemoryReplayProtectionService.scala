@@ -5,10 +5,10 @@ import cats.syntax.all.*
 import java.time.Instant
 
 import identitychaining.core.domain.*
-import identitychaining.core.service.ports.ReplayProtectionService
+import identitychaining.core.service.ReplayProtectionService
 
-/** In-process [[identitychaining.core.service.ports.ReplayProtectionService]], so one per AS: behind a load balancer,
-  * several instances need a shared one instead (e.g. Redis `SET key value NX PX`), or a JWT could be used once on each.
+/** In-process [[identitychaining.core.service.ReplayProtectionService]], so one per AS: behind a load balancer, several
+  * instances need a shared one instead (e.g. Redis `SET key value NX PX`), or a JWT could be used once on each.
   *
   * Entries are dropped once the JWT would be refused as expired anyway, in one sweep at most once a second rather than
   * on every request. Only JWTs whose signature verified are recorded, so the store holds no more than the trusted

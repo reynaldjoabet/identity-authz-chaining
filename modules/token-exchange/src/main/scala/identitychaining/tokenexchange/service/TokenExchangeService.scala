@@ -10,10 +10,9 @@ import identitychaining.clientauth.service.ClientAuthenticationService
 import identitychaining.core.domain.*
 import identitychaining.core.domain.oauth.{BasicCredentials, GrantType, OAuthError, OAuthErrorCode, TokenRequestForm}
 import identitychaining.core.domain.tokenexchange.{TokenExchangeRequest, TokenExchangeResponse}
-import identitychaining.core.service.ports.GrantTypeService
+import identitychaining.core.service.GrantTypeService
 import identitychaining.tokenexchange.config.TokenExchangeConfig
 import identitychaining.tokenexchange.domain.{SubjectTokenError, TargetDomain}
-import identitychaining.tokenexchange.service.ports.TargetDomainRepository
 
 /** The token endpoint of the AS of domain A for identity chaining (RFC 10092 section 2.3): a token exchange (RFC 8693)
   * whose result is a JWT grant for the AS of domain B.

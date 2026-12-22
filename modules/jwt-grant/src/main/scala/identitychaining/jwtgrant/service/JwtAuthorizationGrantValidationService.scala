@@ -8,8 +8,7 @@ import java.time.Instant
 
 import identitychaining.core.domain.*
 import identitychaining.core.domain.jwt.TimeClaimsError
-import identitychaining.core.service.JwtService
-import identitychaining.core.service.ports.{KeyResolutionService, ReplayProtectionService}
+import identitychaining.core.service.{JwtService, KeyResolutionService, ReplayProtectionService}
 import identitychaining.jwtgrant.config.JwtAuthorizationGrantConfig
 import identitychaining.jwtgrant.domain.{
   JwtAuthorizationGrantClaims,
@@ -17,7 +16,6 @@ import identitychaining.jwtgrant.domain.{
   TrustedDomain,
   ValidatedJwtAuthorizationGrant
 }
-import identitychaining.jwtgrant.service.ports.TrustedDomainRepository
 
 /** Checks a JWT grant the way RFC 7523 section 3 says, as RFC 10092 section 2.4.2 requires.
   *

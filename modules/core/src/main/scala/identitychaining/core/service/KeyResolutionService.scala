@@ -1,4 +1,4 @@
-package identitychaining.core.service.ports
+package identitychaining.core.service
 
 import identitychaining.core.domain.*
 import identitychaining.core.domain.keys.KeySource

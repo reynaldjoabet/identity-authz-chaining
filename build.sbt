@@ -35,7 +35,7 @@ ThisBuild / semanticdbOptions ++= Seq("-sourceroot", "${BASE}/")
 //   authorization-server (app) -> http                                                -> core
 //   chaining-client                                         -> http                   -> core
 //
-// Inside a module: domain <- service (with service.ports) <- adapters. Each module's tests may use the test kits of
+// Inside a module: domain <- service <- adapters. Each module's tests may use the test kits of
 // the modules it depends on ("test->test").
 
 lazy val testDependencies = Seq(munit % Test, munitCatsEffect % Test)

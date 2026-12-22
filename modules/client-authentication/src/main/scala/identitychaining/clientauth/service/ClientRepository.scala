@@ -1,4 +1,4 @@
-package identitychaining.clientauth.service.ports
+package identitychaining.clientauth.service
 
 import identitychaining.clientauth.domain.RegisteredClient
 import identitychaining.core.domain.*

@@ -1,4 +1,4 @@
-package identitychaining.core.service.ports
+package identitychaining.core.service
 
 import java.time.Instant
 
