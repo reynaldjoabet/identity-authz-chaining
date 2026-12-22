@@ -38,7 +38,8 @@ ThisBuild / semanticdbOptions ++= Seq("-sourceroot", (ThisBuild / baseDirectory)
 
 lazy val testDependencies = Seq(munit % Test, munitCatsEffect % Test)
 
-// JSON codecs are derived while compiling, so the macros are not a run-time dependency of any module.
+// JSON codecs are derived while compiling, so the macros are not a run-time dependency. Only core (the protocol
+// messages) and the app (the registrations file) derive codecs.
 lazy val jsonMacros = jsoniterMacros % "compile-internal"
 
 /** The shared domain and the pure services every role uses: value types, OAuth vocabulary, the token requests and
@@ -57,7 +58,7 @@ lazy val clientAuthentication = project
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     name := "identity-authz-chaining-client-authentication",
-    libraryDependencies ++= Seq(jsonMacros) ++ testDependencies
+    libraryDependencies ++= testDependencies
   )
 
 /** Domain A's side: the token exchange that issues the JWT authorization grant (RFC 10092 section 2.3). */
@@ -66,7 +67,7 @@ lazy val tokenExchange = project
   .dependsOn(clientAuthentication % "compile->compile;test->test")
   .settings(
     name := "identity-authz-chaining-token-exchange",
-    libraryDependencies ++= Seq(jsonMacros) ++ testDependencies
+    libraryDependencies ++= testDependencies
   )
 
 /** Domain B's side: the access token request with the JWT authorization grant (RFC 10092 section 2.4). */
@@ -75,7 +76,7 @@ lazy val jwtGrant = project
   .dependsOn(clientAuthentication % "compile->compile;test->test")
   .settings(
     name := "identity-authz-chaining-jwt-grant",
-    libraryDependencies ++= Seq(jsonMacros) ++ testDependencies
+    libraryDependencies ++= testDependencies
   )
 
 /** HTTP adapters, no server engine: outgoing calls and key fetching (`http.client`), and the token endpoint, metadata,
@@ -91,7 +92,6 @@ lazy val http = project
       http4sEmberClient,
       http4sDsl,
       log4catsCore,
-      jsonMacros,
       log4catsTesting % Test
     ) ++ testDependencies
   )
@@ -102,7 +102,7 @@ lazy val chainingClient = project
   .dependsOn(http % "compile->compile;test->test")
   .settings(
     name := "identity-authz-chaining-chaining-client",
-    libraryDependencies ++= Seq(jsonMacros) ++ testDependencies
+    libraryDependencies ++= testDependencies
   )
 
 /** The runnable authorization server: configuration, wiring, the Ember server and Main. It serves the token exchange,

@@ -49,7 +49,7 @@ Inside every module the code is in ports and adapters ([ADR 3](docs/adr/0003-hex
 ```
 modules/jwt-grant/src/main/scala/identitychaining/jwtgrant/
 ├── domain/       TrustedDomain, ValidatedJwtAuthorizationGrant, ...    data and invariants
-├── config/       JwtAuthorizationGrantConfig, TrustedDomainSettings    settings, file formats
+├── config/       JwtAuthorizationGrantConfig                           settings
 ├── service/      AccessTokenService, ...                               business rules
 │   └── ports/    TrustedDomainRepository                               what services need
 └── persistence/  InMemoryTrustedDomainRepository                       adapter, no library

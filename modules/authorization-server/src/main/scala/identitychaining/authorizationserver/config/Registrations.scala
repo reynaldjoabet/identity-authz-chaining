@@ -5,12 +5,9 @@ import ciris.ConfigDecoder
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
 
-import identitychaining.clientauth.config.RegisteredClientSettings
 import identitychaining.clientauth.domain.RegisteredClient
 import identitychaining.core.json.makerConfig
-import identitychaining.jwtgrant.config.TrustedDomainSettings
 import identitychaining.jwtgrant.domain.TrustedDomain
-import identitychaining.tokenexchange.config.TargetDomainSettings
 import identitychaining.tokenexchange.domain.TargetDomain
 
 /** The clients registered with this AS and the other domains, from the registrations file. Each list of domains turns

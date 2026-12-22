@@ -1,4 +1,4 @@
-package identitychaining.tokenexchange.config
+package identitychaining.authorizationserver.config
 
 import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.*

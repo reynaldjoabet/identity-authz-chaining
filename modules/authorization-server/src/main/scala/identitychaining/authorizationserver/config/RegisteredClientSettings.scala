@@ -1,11 +1,10 @@
-package identitychaining.clientauth.config
+package identitychaining.authorizationserver.config
 
 import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
 
 import identitychaining.clientauth.domain.{RegisteredClient, RegisteredCredential}
-import identitychaining.core.config.KeySourceSettings
 import identitychaining.core.domain.*
 import identitychaining.core.json.makerConfig
 

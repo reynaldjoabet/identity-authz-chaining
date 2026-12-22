@@ -1,10 +1,9 @@
-package identitychaining.jwtgrant.config
+package identitychaining.authorizationserver.config
 
 import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
 
-import identitychaining.core.config.KeySourceSettings
 import identitychaining.core.domain.*
 import identitychaining.core.domain.jwt.ExpectedJwtType
 import identitychaining.core.json.makerConfig

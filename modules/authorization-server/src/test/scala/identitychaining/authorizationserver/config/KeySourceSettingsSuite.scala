@@ -1,4 +1,4 @@
-package identitychaining.core.config
+package identitychaining.authorizationserver.config
 
 import munit.FunSuite
 

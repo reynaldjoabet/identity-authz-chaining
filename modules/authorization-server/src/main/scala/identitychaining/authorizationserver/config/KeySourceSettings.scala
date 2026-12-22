@@ -1,4 +1,4 @@
-package identitychaining.core.config
+package identitychaining.authorizationserver.config
 
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
