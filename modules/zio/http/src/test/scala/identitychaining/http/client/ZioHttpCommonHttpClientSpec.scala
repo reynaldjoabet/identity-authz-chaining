@@ -5,6 +5,8 @@ import zio.stream.ZStream
 import zio.test.{Spec, TestAspect, TestClock, ZIOSpecDefault, assertTrue}
 import zio.{Chunk, Layer, Promise, Ref, Task, UIO, ZIO, durationInt}
 
+import java.io.IOException
+import java.nio.channels.ClosedChannelException
 import scala.concurrent.duration.{MILLISECONDS, SECONDS}
 
 import identitychaining.core.domain.*
@@ -66,6 +68,29 @@ object ZioHttpCommonHttpClientSpec extends ZIOSpecDefault {
         result <- fiber.join
         _      <- cleaned.succeed(())
       } yield assertTrue(result.left.exists(_.contains("timed out")))
+    },
+    test("a GET is sent again when the connection was closed, but not forever, and not after another failure") {
+      def tries(failure: Throwable, failures: Int) =
+        for {
+          sent <- Ref.make(0)
+          http = on(_ => sent.updateAndGet(_ + 1).flatMap(n => ZIO.fail(failure).when(n <= failures).as(Response.ok)))
+          result <- get(http)
+          n      <- sent.get
+        } yield (result.isRight, n)
+      for {
+        once    <- tries(ClosedChannelException(), 1)
+        reset   <- tries(IOException("readAddress(..) failed: Connection reset by peer"), 2)
+        always  <- tries(ClosedChannelException(), 100)
+        another <- tries(IOException("No route to host"), 1)
+      } yield assertTrue(once == (true, 2), reset == (true, 3), always == (false, 3), another == (false, 1))
+    },
+    test("a POST is never sent again: the server may have acted on it") {
+      for {
+        sent <- Ref.make(0)
+        http = on(_ => sent.update(_ + 1) *> ZIO.fail(ClosedChannelException()))
+        result <- http.postForm(aTokenEndpoint, Nil, None, limit, timeout).either
+        n      <- sent.get
+      } yield assertTrue(result.isLeft, n == 1)
     },
     test("postForm sends the form and Basic credentials the server side reads back, and returns any status") {
       // Characters that change if the parts are not form-urlencoded before Basic encoding (RFC 6749 section 2.3.1).
@@ -151,6 +176,22 @@ object ZioHttpCommonHttpClientSpec extends ZIOSpecDefault {
           answer <- getOver(trusting, server)
           opened <- server.connections
         } yield assertTrue(answer == Right("{}"), opened == 1)
+      }
+    },
+    test("a connection the server closes instead of answering does not fail a GET") {
+      ZIO.scoped {
+        for {
+          server <- SelfSignedServer.start("localhost", drop = _ == 2)
+          trusting = verifyingClient(
+            trust = ClientSSLConfig.FromCertBytes(server.certificate),
+            addresses = OutgoingAddresses.Unrestricted
+          )
+          answers <- ZIO
+            .serviceWithZIO[CommonHttpClient] { http =>
+              ZIO.foreach(List(1, 2))(_ => http.getJson(local(server.port), limit, patient).either)
+            }
+            .provide(trusting, ZioHttpCommonHttpClient.layer)
+        } yield assertTrue(answers.forall(_.isRight))
       }
     },
     test("does not connect to an address inside, by name or by number") {

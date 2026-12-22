@@ -13,6 +13,9 @@ import identitychaining.core.service.CommonHttpClient
 /** The [[identitychaining.core.service.CommonHttpClient]] adapter on a zio-http client. Redirects are followed only if
   * `client` does so.
   *
+  * A GET is sent again if the server closed the connection before it answered, a POST never is (see
+  * [[ClosedConnectionRetry]]). `timeout` is for all the tries together.
+  *
   * Use [[ZioHttpCommonHttpClient.live]], or check how your own client verifies certificates: zio-http's
   * `Client.default` accepts any (see [[verifyingClient]]).
   */
@@ -56,8 +59,8 @@ final class ZioHttpCommonHttpClient(client: Client) extends CommonHttpClient {
   ): IO[String, (Int, Array[Byte])] = {
     def failed(e: Throwable): String = s"$method $url failed: ${e.getMessage}"
 
-    def read(response: Response): IO[String, (Int, Array[Byte])] =
-      response.body.asStream.take(maxBodyBytes + 1L).runCollect.mapError(failed).flatMap { bytes =>
+    def read(response: Response): IO[String | Throwable, (Int, Array[Byte])] =
+      response.body.asStream.take(maxBodyBytes + 1L).runCollect.flatMap { bytes =>
         if (bytes.length > maxBodyBytes) ZIO.fail(s"$method $url: response too large")
         else ZIO.succeed((response.status.code, bytes.toArray))
       }
@@ -65,8 +68,12 @@ final class ZioHttpCommonHttpClient(client: Client) extends CommonHttpClient {
     ZIO.fromEither(URL.decode(url)).mapError(e => s"bad URL $url: ${e.getMessage}").flatMap { target =>
       val request = build(Request(method = method, url = target).addHeader(Header.Accept(MediaType.application.json)))
       // The scope ends with the block, so a response that is too large is not read any further.
-      ZIO
-        .scoped(client(request).mapError(failed).flatMap(read))
+      val once = ZIO.scoped(client(request).flatMap(read))
+      (if (Method.GET.matches(method)) once.retry(ClosedConnectionRetry.schedule) else once)
+        .mapError {
+          case message: String => message
+          case e: Throwable    => failed(e)
+        }
         // zio-http can take seconds to give up a connection it is still opening; the caller does not wait for that.
         .disconnect
         .timeoutFail(s"$method $url timed out after $timeout")(Duration.fromScala(timeout))

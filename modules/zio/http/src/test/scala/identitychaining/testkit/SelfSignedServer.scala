@@ -27,8 +27,10 @@ object SelfSignedServer {
     *
     * @param host
     *   the host name in the certificate
+    * @param drop
+    *   which requests, counted from 1, it closes the connection on instead of answering
     */
-  def start(host: String): RIO[Scope, SelfSignedServer] =
+  def start(host: String, drop: Int => Boolean = _ => false): RIO[Scope, SelfSignedServer] =
     for {
       directory <- ZIO.acquireRelease(ZIO.attemptBlocking(Files.createTempDirectory("self-signed")))(delete(_).orDie)
       keyStore  <- createKeyStore(directory.resolve("keys.p12"), host)
@@ -37,7 +39,7 @@ object SelfSignedServer {
       threads   <- ZIO.acquireRelease(ZIO.succeed(Executors.newVirtualThreadPerTaskExecutor()))(t =>
         ZIO.succeed(t.shutdownNow()).unit
       )
-      server <- ZIO.acquireRelease(ZIO.attemptBlocking(serve(context, threads, opened)))(s =>
+      server <- ZIO.acquireRelease(ZIO.attemptBlocking(serve(context, threads, opened, drop)))(s =>
         ZIO.succeedBlocking(s.stop(0))
       )
     } yield SelfSignedServer(server.getAddress.getPort, pem(keyStore), ZIO.succeed(opened.get))
@@ -73,7 +75,12 @@ object SelfSignedServer {
     context
   }
 
-  private def serve(context: SSLContext, threads: ExecutorService, opened: AtomicInteger): HttpsServer = {
+  private def serve(
+      context: SSLContext,
+      threads: ExecutorService,
+      opened: AtomicInteger,
+      drop: Int => Boolean
+  ): HttpsServer = {
     val server = HttpsServer.create(InetSocketAddress(InetAddress.getLoopbackAddress, 0), 0)
     // Without threads of its own the server has one for everything, and a connection that sends no request blocks it.
     server.setExecutor(threads)
@@ -84,11 +91,14 @@ object SelfSignedServer {
         super.configure(parameters)
       }
     })
-    val _ = server.createContext(
+    val requests = AtomicInteger()
+    val _        = server.createContext(
       "/",
       exchange => {
-        exchange.sendResponseHeaders(200, 2)
-        exchange.getResponseBody.write("{}".getBytes("UTF-8"))
+        if (!drop(requests.incrementAndGet())) {
+          exchange.sendResponseHeaders(200, 2)
+          exchange.getResponseBody.write("{}".getBytes("UTF-8"))
+        }
         exchange.close()
       }
     )
