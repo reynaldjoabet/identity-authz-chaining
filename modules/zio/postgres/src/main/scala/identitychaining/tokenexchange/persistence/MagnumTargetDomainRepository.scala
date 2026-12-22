@@ -1,23 +1,23 @@
 package identitychaining.tokenexchange.persistence
 
 import com.augustnagro.magnum.magzio.TransactorZIO
-import com.augustnagro.magnum.pg.PgCodec.given
 import com.augustnagro.magnum.{DbCodec, sql, Frag}
-import zio.{UIO, URLayer, ZIO, ZLayer}
+import zio.{UIO, URLayer, ZLayer}
 
+import identitychaining.core.domain.*
+import identitychaining.postgres.MagnumCodecs.given
 import identitychaining.tokenexchange.domain.TargetDomain
 import identitychaining.tokenexchange.service.TargetDomainRepository
-import identitychaining.core.domain.*
 
 /** The [[identitychaining.tokenexchange.service.TargetDomainRepository]] on PostgreSQL, with Magnum. */
 final class MagnumTargetDomainRepository(transactor: TransactorZIO) extends TargetDomainRepository {
   import MagnumTargetDomainRepository.given
 
   def forResource(resource: ResourceUri): UIO[Option[TargetDomain]] =
-    find(sql"id = (SELECT domain_id FROM target_domain_resource WHERE resource = ${resource: String})")
+    find(sql"id = (SELECT domain_id FROM target_domain_resource WHERE resource = $resource)")
 
   def forAudience(audience: Audience): UIO[Option[TargetDomain]] =
-    find(sql"id = (SELECT domain_id FROM target_domain_audience WHERE audience = ${audience: String})")
+    find(sql"id = (SELECT domain_id FROM target_domain_audience WHERE audience = $audience)")
 
   private def find(condition: Frag): UIO[Option[TargetDomain]] =
     transactor
@@ -26,7 +26,7 @@ final class MagnumTargetDomainRepository(transactor: TransactorZIO) extends Targ
         FROM named_target_domain
         WHERE $condition
       """.query[TargetDomainRow].run().headOption)
-      .flatMap(row => ZIO.foreach(row)(r => ZIO.fromEither(r.toDomain)))
+      .map(_.map(_.toDomain))
       .orDie
 }
 

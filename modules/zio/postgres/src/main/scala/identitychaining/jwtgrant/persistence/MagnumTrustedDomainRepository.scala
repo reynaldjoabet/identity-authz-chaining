@@ -1,13 +1,13 @@
 package identitychaining.jwtgrant.persistence
 
 import com.augustnagro.magnum.magzio.TransactorZIO
-import com.augustnagro.magnum.pg.PgCodec.given
 import com.augustnagro.magnum.{DbCodec, sql}
 import zio.{UIO, URLayer, ZIO, ZLayer}
 
+import identitychaining.core.domain.*
 import identitychaining.jwtgrant.domain.TrustedDomain
 import identitychaining.jwtgrant.service.TrustedDomainRepository
-import identitychaining.core.domain.*
+import identitychaining.postgres.MagnumCodecs.given
 
 /** The [[identitychaining.jwtgrant.service.TrustedDomainRepository]] on PostgreSQL, with Magnum. */
 final class MagnumTrustedDomainRepository(transactor: TransactorZIO) extends TrustedDomainRepository {
@@ -18,7 +18,7 @@ final class MagnumTrustedDomainRepository(transactor: TransactorZIO) extends Tru
       .connect(sql"""
         SELECT id, issuer, jwks::text, jwks_uri, issuer_metadata, jwt_type, scopes, resources, copy_claims
         FROM trusted_domain
-        WHERE issuer = ${issuer: String}
+        WHERE issuer = $issuer
       """.query[TrustedDomainRow].run().headOption)
       .flatMap(row => ZIO.foreach(row)(r => ZIO.fromEither(r.toDomain)))
       .orDie

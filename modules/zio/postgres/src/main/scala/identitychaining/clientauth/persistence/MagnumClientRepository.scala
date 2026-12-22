@@ -7,6 +7,7 @@ import zio.{UIO, URLayer, ZIO, ZLayer}
 import identitychaining.clientauth.domain.RegisteredClient
 import identitychaining.clientauth.service.ClientRepository
 import identitychaining.core.domain.*
+import identitychaining.postgres.MagnumCodecs.given
 
 /** The [[identitychaining.clientauth.service.ClientRepository]] on PostgreSQL, with Magnum. A disabled client is not
   * found.
@@ -19,7 +20,7 @@ final class MagnumClientRepository(transactor: TransactorZIO) extends ClientRepo
       .connect(sql"""
         SELECT client_id, secret_sha256, allow_post, jwks::text, jwks_uri, issuer_metadata
         FROM registered_client
-        WHERE client_id = ${id: String} AND disabled_at IS NULL
+        WHERE client_id = $id AND disabled_at IS NULL
       """.query[RegisteredClientRow].run().headOption)
       .flatMap(row => ZIO.foreach(row)(r => ZIO.fromEither(r.toDomain)))
       .orDie

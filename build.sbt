@@ -180,7 +180,7 @@ lazy val catsPostgres = project
   .settings(postgresTestJvm)
   .settings(
     name := "identity-authz-chaining-cats-postgres",
-    libraryDependencies ++= Seq(doobieCore, doobiePostgres, skunk) ++ catsTests
+    libraryDependencies ++= Seq(doobieCore, doobiePostgres, ironDoobie, skunk, ironSkunk) ++ catsTests
   )
 
 /** Its caller passes the HTTP adapter from `catsHttp`. */

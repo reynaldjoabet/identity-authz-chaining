@@ -15,8 +15,12 @@ This module holds what all of them share, with no effect library and no database
 - `src/main/resources/db/migration/V1__registrations.sql`: the tables. The checks that the `InMemory*Repository.apply`
   methods make are constraints, so a bad write fails in the database. The file name is the one Flyway expects, but
   nothing here runs it: the application's migrations do.
-- `RegisteredClientRow`, `TargetDomainRow`, `TrustedDomainRow`: a row as it is stored, in plain strings. `toDomain`
-  checks every column. A row that breaks a rule is an `UnreadableRow`, which fails the request and names the column.
+- `RegisteredClientRow`, `TargetDomainRow`, `TrustedDomainRow`: a row. Its columns are iron types already (`IssuerId`,
+  `List[Scope]`), and `toDomain` checks what one column can't show: that exactly one key source is set.
+- `Columns`: the checks behind the codecs. iron has codecs for doobie and skunk. Those for Magnum and Quill, for
+  `text[]`, JWK Sets and secret hashes are in each version's `*Codecs`.
+
+A stored value that breaks its rule fails the request. It is never taken for "not found".
 
 ## Before using them
 
