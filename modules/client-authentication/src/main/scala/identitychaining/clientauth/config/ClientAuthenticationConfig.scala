@@ -5,7 +5,7 @@ import scala.concurrent.duration.*
 import identitychaining.core.domain.*
 import identitychaining.core.domain.oauth.ClientAuthMethod
 
-/** Settings of [[identitychaining.clientauth.service.RegisteredClientAuthenticationService]].
+/** Settings of `RegisteredClientAuthenticationService`.
   *
   * @param issuer
   *   this AS's issuer id: a client assertion's `aud` MUST be this value and nothing else (RFC 10070)

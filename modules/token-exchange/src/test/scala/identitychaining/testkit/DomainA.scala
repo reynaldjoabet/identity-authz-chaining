@@ -1,28 +1,17 @@
 package identitychaining.testkit
 
-import cats.effect.IO
 import com.nimbusds.jose.jwk.ECKey
 import com.nimbusds.jwt.JWTClaimsSet
 import java.time.Instant
 import java.util.{Date, UUID}
 
 import identitychaining.core.domain.*
-import identitychaining.core.domain.keys.KeySource
 import identitychaining.core.domain.oauth.{GrantType, TokenRequestForm}
-import identitychaining.core.inmemory.StaticKeyResolutionService
 import identitychaining.tokenexchange.config.TokenExchangeConfig
 import identitychaining.tokenexchange.domain.TargetDomain
-import identitychaining.tokenexchange.persistence.InMemoryTargetDomainRepository
-import identitychaining.tokenexchange.service.{
-  ClaimsTranscriptionService,
-  JwtAuthorizationGrantIssuanceService,
-  SelfIssuedAccessTokenValidationService,
-  TokenExchangeService
-}
-import identitychaining.testkit.ServerTestValues.*
 import identitychaining.testkit.TestValues.*
 
-/** The AS of domain A, wired as in production, with `client-a` registered and domain B as its target. */
+/** The AS of domain A, with domain B as its target: its settings, and the tokens and requests a test sends it. */
 object DomainA {
 
   val tokenExchangeConfig: TokenExchangeConfig = TokenExchangeConfig(aIssuer, aTokenEndpoint)
@@ -34,28 +23,6 @@ object DomainA {
     audiences = Set(Audience("b.example")),
     forwardClaims = Set(ExtraClaimName("email"))
   )
-
-  def tokenExchangeService(
-      config: TokenExchangeConfig = tokenExchangeConfig,
-      targets: List[TargetDomain] = List(targetB),
-      transcription: ClaimsTranscriptionService[IO] = ClaimsTranscriptionService.forwardConfigured[IO],
-      requireSameClient: Boolean = true
-  ): IO[TokenExchangeService[IO]] =
-    clientsAt(aIssuer, aTokenEndpoint).map { clients =>
-      TokenExchangeService[IO](
-        config,
-        clients,
-        valid(InMemoryTargetDomainRepository[IO](targets)),
-        SelfIssuedAccessTokenValidationService[IO](
-          aIssuer,
-          KeySource.Static(jwks(aKey)),
-          StaticKeyResolutionService[IO](),
-          requireSameClient = requireSameClient
-        ),
-        transcription,
-        JwtAuthorizationGrantIssuanceService[IO](config, signingKey(aKey))
-      )
-    }
 
   /** An access token A's AS issued to `client-a` for the user (RFC 9068). A claim set to null is left out. */
   def accessToken(

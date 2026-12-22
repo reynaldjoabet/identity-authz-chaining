@@ -12,6 +12,9 @@ object Dependencies {
     val log4cats        = "2.8.0"
     val ciris           = "3.15.2"
     val logback         = "1.5.32"
+    val zio             = "2.1.28"
+    val zioHttp         = "3.12.1"
+    val zioLogging      = "2.5.5"
   }
 
   lazy val munit           = "org.scalameta" %% "munit" % Version.munit
@@ -48,6 +51,14 @@ object Dependencies {
   lazy val logback         = "ch.qos.logback" % "logback-classic" % Version.logback
   lazy val log4catsTesting =
     "org.typelevel" %% "log4cats-testing" % Version.log4cats
+
+  // ZIO and zio-http, for the modules under modules/zio. ZIO reads configuration and logs by itself; the app sends its
+  // log lines to SLF4J, and so to Logback like the cats app's.
+  lazy val zioCore         = "dev.zio" %% "zio"               % Version.zio
+  lazy val zioTest         = "dev.zio" %% "zio-test"          % Version.zio
+  lazy val zioTestSbt      = "dev.zio" %% "zio-test-sbt"      % Version.zio
+  lazy val zioHttp         = "dev.zio" %% "zio-http"          % Version.zioHttp
+  lazy val zioLoggingSlf4j = "dev.zio" %% "zio-logging-slf4j" % Version.zioLogging
 
   // JOSE / JWT: parsing, signing and verifying. The WAG rules live in this project.
   lazy val nimbusJoseJwt =

@@ -1,8 +1,7 @@
 package identitychaining.core.domain.oauth
 
-import cats.syntax.all.*
-
 import identitychaining.core.domain.*
+import identitychaining.core.syntax.*
 
 /** A decoded application/x-www-form-urlencoded token request body: every value of every parameter. */
 final case class TokenRequestForm(params: Map[String, List[String]]) {
@@ -25,14 +24,14 @@ final case class TokenRequestForm(params: Map[String, List[String]]) {
   /** The `scope` parameter, if sent. */
   def scope: Either[OAuthError, Option[Set[Scope]]] =
     optional("scope").flatMap(
-      _.traverse(Scope.parse).leftMap(e => OAuthError.invalidScope(s"malformed scope: $e"))
+      _.traverseEither(Scope.parse).left.map(e => OAuthError.invalidScope(s"malformed scope: $e"))
     )
 
   /** At most one `resource` (RFC 8707): one target per request is what keeps each token's audience to one. */
   def resource: Either[OAuthError, Option[ResourceUri]] =
     params.getOrElse("resource", Nil).filter(_.nonEmpty) match {
       case Nil      => Right(None)
-      case r :: Nil => ResourceUri.either(r).bimap(e => OAuthError.invalidTarget(s"resource: $e"), Some(_))
+      case r :: Nil => ResourceUri.either(r).map(Some(_)).left.map(e => OAuthError.invalidTarget(s"resource: $e"))
       case _        => Left(OAuthError.invalidTarget("only one resource per request is supported"))
     }
 

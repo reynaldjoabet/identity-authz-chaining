@@ -1,6 +1,6 @@
 # 7. The token exchange target is an `Ior[ResourceUri, Audience]`
 
-Status: accepted, 2026-12-22
+Status: superseded by [16](0016-rules-shared-by-cats-and-zio.md), 2026-12-22
 
 ## Context
 

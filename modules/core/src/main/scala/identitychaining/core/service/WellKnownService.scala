@@ -1,6 +1,5 @@
 package identitychaining.core.service
 
-import cats.syntax.all.*
 import java.net.URI
 import scala.util.Try
 
@@ -24,7 +23,7 @@ object WellKnownService {
     * resource identifier with a query is refused: RFC 9728 discourages it, and where the query goes is not defined.
     */
   def protectedResource(resource: HttpsUrl): Either[String, HttpsUrl] =
-    Try(URI(resource)).toEither.leftMap(_.getMessage).flatMap { uri =>
+    Try(URI(resource)).toEither.left.map(_.getMessage).flatMap { uri =>
       if (uri.getRawQuery != null) Left("resource identifiers with a query are not supported")
       else HttpsUrl.either(s"https://${uri.getRawAuthority}/.well-known/oauth-protected-resource${pathOf(uri)}")
     }

@@ -1,8 +1,5 @@
 package identitychaining.core.domain.tokenexchange
 
-import cats.data.Ior
-import cats.syntax.all.*
-
 import identitychaining.core.domain.*
 import identitychaining.core.domain.oauth.{GrantType, OAuthError, TokenRequestForm}
 
@@ -16,7 +13,7 @@ import identitychaining.core.domain.oauth.{GrantType, OAuthError, TokenRequestFo
 private[identitychaining] final case class TokenExchangeRequest(
     subjectToken: SubjectToken,
     subjectTokenType: TokenTypeId,
-    target: Ior[ResourceUri, Audience],
+    target: ExchangeTarget,
     scope: Option[Set[Scope]]
 ) {
 
@@ -27,7 +24,7 @@ private[identitychaining] final case class TokenExchangeRequest(
       "subject_token"        -> subjectToken.value,
       "subject_token_type"   -> (subjectTokenType: String),
       "requested_token_type" -> TokenTypeId.Jwt
-    ) ++ target.left.map(r => "resource" -> (r: String)) ++ target.right.map(a => "audience" -> (a: String)) ++
+    ) ++ target.resource.map(r => "resource" -> (r: String)) ++ target.audience.map(a => "audience" -> (a: String)) ++
       scope.map(s => "scope" -> Scope.render(s))
 }
 
@@ -37,9 +34,9 @@ private[identitychaining] object TokenExchangeRequest {
   def from(form: TokenRequestForm): Either[OAuthError, TokenExchangeRequest] =
     for {
       rawToken  <- form.required("subject_token")
-      token     <- SubjectToken.either(rawToken).leftMap(e => OAuthError.invalidRequest(s"subject_token: $e"))
+      token     <- SubjectToken.either(rawToken).left.map(e => OAuthError.invalidRequest(s"subject_token: $e"))
       rawType   <- form.required("subject_token_type")
-      tokenType <- TokenTypeId.either(rawType).leftMap(e => OAuthError.invalidRequest(s"subject_token_type: $e"))
+      tokenType <- TokenTypeId.either(rawType).left.map(e => OAuthError.invalidRequest(s"subject_token_type: $e"))
       requested <- form.optional("requested_token_type")
       _         <- Either.cond(
         requested.forall(_ == TokenTypeId.Jwt),
@@ -56,11 +53,11 @@ private[identitychaining] object TokenExchangeRequest {
       resource <- form.resource
       audience <- form.params.getOrElse("audience", Nil).filter(_.nonEmpty) match {
         case Nil      => Right(None)
-        case a :: Nil => Audience.either(a).bimap(e => OAuthError.invalidTarget(s"audience: $e"), Some(_))
+        case a :: Nil => Audience.either(a).map(Some(_)).left.map(e => OAuthError.invalidTarget(s"audience: $e"))
         case _        => Left(OAuthError.invalidTarget("only one audience per request is supported"))
       }
-      target <- Ior
-        .fromOptions(resource, audience)
+      target <- ExchangeTarget
+        .from(resource, audience)
         .toRight(OAuthError.invalidTarget("resource or audience is required"))
       scope <- form.scope
     } yield TokenExchangeRequest(token, tokenType, target, scope)

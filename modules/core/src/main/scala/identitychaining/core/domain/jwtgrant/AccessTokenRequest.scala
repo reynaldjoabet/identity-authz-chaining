@@ -1,7 +1,5 @@
 package identitychaining.core.domain.jwtgrant
 
-import cats.syntax.all.*
-
 import identitychaining.core.domain.*
 import identitychaining.core.domain.oauth.{GrantType, OAuthError, TokenRequestForm}
 
@@ -34,7 +32,7 @@ private[identitychaining] object AccessTokenRequest {
   def from(form: TokenRequestForm): Either[OAuthError, AccessTokenRequest] =
     for {
       raw       <- form.required("assertion")
-      assertion <- Assertion.either(raw).leftMap(e => OAuthError.invalidGrant(s"assertion: $e"))
+      assertion <- Assertion.either(raw).left.map(e => OAuthError.invalidGrant(s"assertion: $e"))
       scope     <- form.scope
       resource  <- form.resource
     } yield AccessTokenRequest(assertion, scope, resource)

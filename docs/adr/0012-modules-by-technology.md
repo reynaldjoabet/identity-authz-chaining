@@ -1,6 +1,6 @@
 # 12. Pure modules in the middle, one adapter module per technology
 
-Status: accepted, 2026-12-22; `service/ports` superseded by [14](0014-ports-next-to-services.md), the `chaining-client` row by [15](0015-chaining-client-behind-a-port.md)
+Status: accepted, 2026-12-22; `service/ports` superseded by [14](0014-ports-next-to-services.md), the `chaining-client` row by [15](0015-chaining-client-behind-a-port.md), the module table by [16](0016-rules-shared-by-cats-and-zio.md) (each role now has its rules, a cats and a ZIO module)
 
 ## Context
 

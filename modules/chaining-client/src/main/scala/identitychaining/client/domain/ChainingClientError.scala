@@ -2,8 +2,7 @@ package identitychaining.client.domain
 
 import identitychaining.core.domain.oauth.OAuthError
 
-/** Why a [[identitychaining.client.service.ChainingClientService]] or
-  * [[identitychaining.client.service.DiscoveryService]] call failed.
+/** Why a `ChainingClientService` or `DiscoveryService` call failed.
   */
 enum ChainingClientError derives CanEqual {
 

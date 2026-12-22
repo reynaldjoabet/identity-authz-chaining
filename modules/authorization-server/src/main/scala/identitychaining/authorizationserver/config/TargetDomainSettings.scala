@@ -1,11 +1,11 @@
 package identitychaining.authorizationserver.config
 
-import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
 
 import identitychaining.core.domain.*
 import identitychaining.core.json.makerConfig
+import identitychaining.core.syntax.*
 import identitychaining.tokenexchange.domain.{GrantAudience, TargetDomain}
 
 /** A domain B as a registrations file gives it (see [[identitychaining.tokenexchange.domain.TargetDomain]]).
@@ -42,23 +42,20 @@ final case class TargetDomainSettings(
 object TargetDomainSettings {
 
   /** The domain these settings describe, or why they describe none. */
-  def toDomain(s: TargetDomainSettings): Either[String, TargetDomain] = {
-    def parseAll[A](field: String, values: List[String])(f: String => Either[String, A]): Either[String, Set[A]] =
-      values.traverse(v => f(v).left.map(e => s"$field $v: $e")).map(_.toSet)
-
-    (
-      DomainId.either(s.id).left.map(e => s"id: $e"),
-      IssuerId.either(s.issuer).left.map(e => s"issuer: $e"),
-      s.audienceTokenEndpoint
-        .traverse(HttpsUrl.either(_).left.map(e => s"audience_token_endpoint: $e"))
-        .map(_.fold(GrantAudience.Issuer)(GrantAudience.TokenEndpoint(_))),
-      parseAll("resource", s.resources)(ResourceUri.either),
-      parseAll("audience", s.audiences)(Audience.either),
-      s.allowedClients.traverse(parseAll("allowed client", _)(ClientId.either)),
-      s.scopes.traverse(parseAll("scope", _)(Scope.either)),
-      parseAll("claim", s.forwardClaims)(ExtraClaimName.either)
-    ).mapN(TargetDomain.apply).left.map(e => s"target domain ${s.id}: $e")
-  }
+  def toDomain(s: TargetDomainSettings): Either[String, TargetDomain] =
+    (for {
+      id       <- DomainId.either(s.id).left.map(e => s"id: $e")
+      issuer   <- IssuerId.either(s.issuer).left.map(e => s"issuer: $e")
+      audience <- s.audienceTokenEndpoint
+        .traverseEither(HttpsUrl.either(_).left.map(e => s"audience_token_endpoint: $e"))
+        .map(_.fold(GrantAudience.Issuer)(GrantAudience.TokenEndpoint(_)))
+      resources      <- parseAll("resource", s.resources)(ResourceUri.either)
+      audiences      <- parseAll("audience", s.audiences)(Audience.either)
+      allowedClients <- s.allowedClients.traverseEither(parseAll("allowed client", _)(ClientId.either))
+      scopes         <- s.scopes.traverseEither(parseAll("scope", _)(Scope.either))
+      forwardClaims  <- parseAll("claim", s.forwardClaims)(ExtraClaimName.either)
+    } yield TargetDomain(id, issuer, audience, resources, audiences, allowedClients, scopes, forwardClaims)).left
+      .map(e => s"target domain ${s.id}: $e")
 
   given codec: JsonValueCodec[TargetDomainSettings] = JsonCodecMaker.make(makerConfig)
 }

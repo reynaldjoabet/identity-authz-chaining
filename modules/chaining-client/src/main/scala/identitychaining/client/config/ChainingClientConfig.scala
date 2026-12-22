@@ -19,7 +19,7 @@ import identitychaining.core.domain.*
   *   domain B's AS per resource, for resources that publish no RFC 9728 metadata (RFC 10092 section 2.2, second
   *   option). Resources not listed are discovered.
   * @param subjectTokenType
-  *   the `subject_token_type` [[identitychaining.client.service.ChainingClientService.chain]] sends
+  *   the `subject_token_type` `ChainingClientService.chain` sends
   * @param maxBodyBytes
   *   the largest response read from any AS or resource
   * @param timeout

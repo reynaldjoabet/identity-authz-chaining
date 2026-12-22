@@ -1,6 +1,5 @@
 package identitychaining.core.domain.tokenexchange
 
-import cats.data.Ior
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import munit.FunSuite
 
@@ -19,7 +18,7 @@ class TokenExchangeMessagesSuite extends FunSuite {
     val request = TokenExchangeRequest(
       valid(SubjectToken.either("eyJ.subject.token")),
       TokenTypeId.AccessToken,
-      Ior.both(valid(ResourceUri.either("https://as.b.example/auth")), Audience("b.example")),
+      ExchangeTarget.ByBoth(valid(ResourceUri.either("https://as.b.example/auth")), Audience("b.example")),
       Some(Set(Scope("read")))
     )
     assertEquals(TokenExchangeRequest.from(TokenRequestForm.of(request.toForm*)), Right(request))

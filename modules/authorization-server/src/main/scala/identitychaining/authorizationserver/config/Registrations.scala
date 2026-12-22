@@ -1,12 +1,12 @@
 package identitychaining.authorizationserver.config
 
-import cats.syntax.all.*
-import ciris.ConfigDecoder
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
+import java.nio.charset.StandardCharsets
 
 import identitychaining.clientauth.domain.RegisteredClient
-import identitychaining.core.json.makerConfig
+import identitychaining.core.json.{makerConfig, readJson}
+import identitychaining.core.syntax.*
 import identitychaining.jwtgrant.domain.TrustedDomain
 import identitychaining.tokenexchange.domain.TargetDomain
 
@@ -40,11 +40,16 @@ object Registrations {
 
   private given JsonValueCodec[File] = JsonCodecMaker.make(makerConfig)
 
-  given ConfigDecoder[String, Registrations] = ConfigDecoders.json[File, Registrations] { f =>
-    (
-      f.clients.traverse(RegisteredClientSettings.toDomain),
-      f.targetDomains.traverse(TargetDomainSettings.toDomain),
-      f.trustedDomains.traverse(TrustedDomainSettings.toDomain)
-    ).mapN(Registrations.apply)
-  }
+  /** Reads the file's contents, or says which entry is wrong and why. */
+  def parse(json: String): Either[String, Registrations] =
+    for {
+      f       <- readJson[File](json.getBytes(StandardCharsets.UTF_8))
+      clients <- f.clients.traverseEither(RegisteredClientSettings.toDomain)
+      targets <- f.targetDomains.traverseEither(TargetDomainSettings.toDomain)
+      trusted <- f.trustedDomains.traverseEither(TrustedDomainSettings.toDomain)
+    } yield Registrations(clients, targets, trusted)
+
+  /** Why a server whose file lists neither kind of domain does not start. */
+  private[identitychaining] val NoGrantToServe: String =
+    "no grant to serve: list target_domains (token exchange), trusted_domains (JWT grant) or both"
 }

@@ -1,12 +1,12 @@
 package identitychaining.authorizationserver.config
 
-import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
 
 import identitychaining.core.domain.*
 import identitychaining.core.domain.jwt.ExpectedJwtType
 import identitychaining.core.json.makerConfig
+import identitychaining.core.syntax.*
 import identitychaining.jwtgrant.domain.TrustedDomain
 
 /** A domain A as a registrations file gives it (see [[identitychaining.jwtgrant.domain.TrustedDomain]]).
@@ -41,20 +41,17 @@ final case class TrustedDomainSettings(
 object TrustedDomainSettings {
 
   /** The domain these settings describe, or why they describe none. */
-  def toDomain(s: TrustedDomainSettings): Either[String, TrustedDomain] = {
-    def parseAll[A](field: String, values: List[String])(f: String => Either[String, A]): Either[String, Set[A]] =
-      values.traverse(v => f(v).left.map(e => s"$field $v: $e")).map(_.toSet)
-
-    (
-      DomainId.either(s.id).left.map(e => s"id: $e"),
-      IssuerId.either(s.issuer).left.map(e => s"issuer: $e"),
-      KeySourceSettings.toDomain(s.keys),
-      s.jwtType.filter(_.nonEmpty).fold(ExpectedJwtType.Untyped)(ExpectedJwtType.Explicit(_)).asRight[String],
-      s.scopes.traverse(parseAll("scope", _)(Scope.either)),
-      s.resources.traverse(parseAll("resource", _)(ResourceUri.either)),
-      parseAll("claim", s.copyClaims)(ExtraClaimName.either)
-    ).mapN(TrustedDomain.apply).left.map(e => s"trusted domain ${s.id}: $e")
-  }
+  def toDomain(s: TrustedDomainSettings): Either[String, TrustedDomain] =
+    (for {
+      id     <- DomainId.either(s.id).left.map(e => s"id: $e")
+      issuer <- IssuerId.either(s.issuer).left.map(e => s"issuer: $e")
+      keys   <- KeySourceSettings.toDomain(s.keys)
+      jwtType = s.jwtType.filter(_.nonEmpty).fold(ExpectedJwtType.Untyped)(ExpectedJwtType.Explicit(_))
+      scopes     <- s.scopes.traverseEither(parseAll("scope", _)(Scope.either))
+      resources  <- s.resources.traverseEither(parseAll("resource", _)(ResourceUri.either))
+      copyClaims <- parseAll("claim", s.copyClaims)(ExtraClaimName.either)
+    } yield TrustedDomain(id, issuer, keys, jwtType, scopes, resources, copyClaims)).left
+      .map(e => s"trusted domain ${s.id}: $e")
 
   given codec: JsonValueCodec[TrustedDomainSettings] = JsonCodecMaker.make(makerConfig)
 }

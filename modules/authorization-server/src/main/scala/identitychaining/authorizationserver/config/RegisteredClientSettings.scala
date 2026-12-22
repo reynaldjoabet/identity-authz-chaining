@@ -1,6 +1,5 @@
 package identitychaining.authorizationserver.config
 
-import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
 
@@ -38,10 +37,10 @@ object RegisteredClientSettings {
       case (None, Some(keys)) => KeySourceSettings.toDomain(keys).map(RegisteredCredential.PrivateKeyJwt(_))
       case _                  => Left("give exactly one of secret_sha256 and keys")
     }
-    (ClientId.either(settings.clientId).left.map(e => s"client_id: $e"), credential)
-      .mapN(RegisteredClient(_, _))
-      .left
-      .map(e => s"client ${settings.clientId}: $e")
+    (for {
+      id <- ClientId.either(settings.clientId).left.map(e => s"client_id: $e")
+      c  <- credential
+    } yield RegisteredClient(id, c)).left.map(e => s"client ${settings.clientId}: $e")
   }
 
   given codec: JsonValueCodec[RegisteredClientSettings] = JsonCodecMaker.make(makerConfig)
