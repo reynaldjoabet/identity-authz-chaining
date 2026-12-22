@@ -1,19 +1,23 @@
 package identitychaining.testkit
 
-import com.sun.net.httpserver.{HttpsConfigurator, HttpsServer}
+import com.sun.net.httpserver.{HttpsConfigurator, HttpsParameters, HttpsServer}
 import java.net.{InetAddress, InetSocketAddress}
 import java.nio.file.{Files, Path}
 import java.security.KeyStore
 import java.util.Base64
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.{ExecutorService, Executors}
 import javax.net.ssl.{KeyManagerFactory, SSLContext}
-import zio.{Chunk, RIO, Scope, Task, ZIO}
+import zio.{Chunk, RIO, Scope, Task, UIO, ZIO}
 
 /** An HTTPS server on localhost that answers `{}`, with a certificate no authority has signed.
   *
   * @param certificate
   *   its certificate, as PEM, for a client that should trust it
+  * @param connections
+  *   how many connections clients have opened so far
   */
-final case class SelfSignedServer(port: Int, certificate: Chunk[Byte])
+final case class SelfSignedServer(port: Int, certificate: Chunk[Byte], connections: UIO[Int])
 
 object SelfSignedServer {
 
@@ -29,8 +33,14 @@ object SelfSignedServer {
       directory <- ZIO.acquireRelease(ZIO.attemptBlocking(Files.createTempDirectory("self-signed")))(delete(_).orDie)
       keyStore  <- createKeyStore(directory.resolve("keys.p12"), host)
       context   <- sslContext(keyStore)
-      server    <- ZIO.acquireRelease(ZIO.attemptBlocking(serve(context)))(s => ZIO.succeedBlocking(s.stop(0)))
-    } yield SelfSignedServer(server.getAddress.getPort, pem(keyStore))
+      opened    <- ZIO.succeed(AtomicInteger())
+      threads   <- ZIO.acquireRelease(ZIO.succeed(Executors.newVirtualThreadPerTaskExecutor()))(t =>
+        ZIO.succeed(t.shutdownNow()).unit
+      )
+      server <- ZIO.acquireRelease(ZIO.attemptBlocking(serve(context, threads, opened)))(s =>
+        ZIO.succeedBlocking(s.stop(0))
+      )
+    } yield SelfSignedServer(server.getAddress.getPort, pem(keyStore), ZIO.succeed(opened.get))
 
   private def delete(directory: Path): Task[Unit] = ZIO.attemptBlocking {
     directory.toFile.listFiles.foreach(f => Files.delete(f.toPath))
@@ -63,9 +73,17 @@ object SelfSignedServer {
     context
   }
 
-  private def serve(context: SSLContext): HttpsServer = {
+  private def serve(context: SSLContext, threads: ExecutorService, opened: AtomicInteger): HttpsServer = {
     val server = HttpsServer.create(InetSocketAddress(InetAddress.getLoopbackAddress, 0), 0)
-    server.setHttpsConfigurator(HttpsConfigurator(context))
+    // Without threads of its own the server has one for everything, and a connection that sends no request blocks it.
+    server.setExecutor(threads)
+    server.setHttpsConfigurator(new HttpsConfigurator(context) {
+      // Called once for each connection.
+      override def configure(parameters: HttpsParameters): Unit = {
+        val _ = opened.incrementAndGet()
+        super.configure(parameters)
+      }
+    })
     val _ = server.createContext(
       "/",
       exchange => {

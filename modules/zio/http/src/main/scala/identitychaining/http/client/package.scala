@@ -13,6 +13,9 @@ import zio.{Layer, ZLayer, durationInt}
   *
   * It does not follow redirects: one could move a key fetch to a host the configuration never named.
   *
+  * It opens a connection when a request needs one, and closes it after 30 seconds without use, except for one per host.
+  * zio-http's `Fixed` pool would open all of them on the first request to a host, and replace every one that fails.
+  *
   * @param maxConnectionsPerHost
   *   the most connections open at once to one host
   * @param trust
@@ -24,9 +27,10 @@ def verifyingClient(
     maxConnectionsPerHost: Int = 64,
     trust: ClientSSLConfig = ClientSSLConfig.FromSystemTrustStore
 ): Layer[Throwable, Client] = {
+  // Not a minimum of 0: closing such a pool waits forever if a broken connection is returned to it meanwhile (ZPool).
   val config = Client.Config.default
     .ssl(trust)
-    .copy(connectionPool = ConnectionPoolConfig.Fixed(maxConnectionsPerHost))
+    .copy(connectionPool = ConnectionPoolConfig.Dynamic(1, maxConnectionsPerHost, 30.seconds))
     .connectionTimeout(10.seconds)
   (ZLayer.succeed(config) ++ ZLayer.succeed(NettyConfig.defaultWithFastShutdown) ++ DnsResolver.default) >>> Client.live
 }

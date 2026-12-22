@@ -134,6 +134,15 @@ object ZioHttpCommonHttpClientSpec extends ZIOSpecDefault {
           refused  <- getOver(trusting(wrong), wrong)
         } yield assertTrue(accepted == Right("{}"), refused.left.exists(_.contains("failed")))
       }
+    },
+    test("one request opens one connection, not a whole pool") {
+      ZIO.scoped {
+        for {
+          server <- SelfSignedServer.start("localhost")
+          answer <- getOver(verifyingClient(trust = ClientSSLConfig.FromCertBytes(server.certificate)), server)
+          opened <- server.connections
+        } yield assertTrue(answer == Right("{}"), opened == 1)
+      }
     }
   ) @@ TestAspect.withLiveClock
 
