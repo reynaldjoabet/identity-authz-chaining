@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets
 import scala.util.Try
 
 import identitychaining.core.domain.*
-import identitychaining.core.domain.keys.{KeySource, RemoteKeys}
+import identitychaining.core.domain.keys.{KeySource, RemoteKeyLocation}
 import identitychaining.core.json.makerConfig
 
 /** How a registrations file gives a party's keys: exactly one of
@@ -32,11 +32,11 @@ object KeySourceSettings {
   def toDomain(settings: KeySourceSettings): Either[String, KeySource] = settings match {
     case KeySourceSettings(Some(set), None, None) => VerificationKeys.dropWeak(set).map(KeySource.Static(_))
     case KeySourceSettings(None, Some(url), None) =>
-      HttpsUrl.either(url).map(u => KeySource.Remote(RemoteKeys.JwksUrl(u))).left.map(e => s"jwks_uri: $e")
+      HttpsUrl.either(url).map(u => KeySource.Remote(RemoteKeyLocation.JwksUrl(u))).left.map(e => s"jwks_uri: $e")
     case KeySourceSettings(None, None, Some(issuer)) =>
       IssuerId
         .either(issuer)
-        .map(i => KeySource.Remote(RemoteKeys.FromMetadata(i)))
+        .map(i => KeySource.Remote(RemoteKeyLocation.FromMetadata(i)))
         .left
         .map(e => s"issuer_metadata: $e")
     case _ => Left("keys: give exactly one of jwks, jwks_uri and issuer_metadata")

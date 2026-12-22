@@ -11,7 +11,7 @@ import org.typelevel.log4cats.testing.TestingLoggerFactory
 import scala.concurrent.duration.*
 
 import identitychaining.core.domain.*
-import identitychaining.core.domain.keys.{KeySource, RemoteKeys}
+import identitychaining.core.domain.keys.{KeySource, RemoteKeyLocation}
 import identitychaining.core.inmemory.StaticKeyResolutionService
 import identitychaining.testkit.TestValues.*
 
@@ -21,7 +21,7 @@ class HttpKeyResolutionServiceSuite extends CatsEffectSuite {
   private given CanEqual[Uri.Path, Uri.Path] = CanEqual.derived
   private given LoggerFactory[IO]            = TestingLoggerFactory.atomic[IO]()
 
-  private val fromMetadata = KeySource.Remote(RemoteKeys.FromMetadata(aIssuer))
+  private val fromMetadata = KeySource.Remote(RemoteKeyLocation.FromMetadata(aIssuer))
 
   /** A's AS: RFC 8414 metadata (unless `oidcOnly`) and a JWK Set, counting the JWK Set fetches. */
   private def domainA(
@@ -141,7 +141,7 @@ class HttpKeyResolutionServiceSuite extends CatsEffectSuite {
 
   test("over Ember, a JWK Set that cannot be fetched is an error, not an exception") {
     HttpKeyResolutionService.ember[IO].use { r =>
-      r.keysFor(KeySource.Remote(RemoteKeys.JwksUrl(valid(HttpsUrl.either("https://127.0.0.1:1/jwks")))))
+      r.keysFor(KeySource.Remote(RemoteKeyLocation.JwksUrl(valid(HttpsUrl.either("https://127.0.0.1:1/jwks")))))
         .map(got => assert(got.isLeft, got))
     }
   }

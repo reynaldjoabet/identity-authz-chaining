@@ -51,7 +51,7 @@ object OAuthError {
     */
   given codec: JsonValueCodec[OAuthError] =
     mappedCodec(Body.codec)(b => Right(OAuthError(b.error, b.errorDescription, b.errorUri.flatMap(HttpsUrl.option)))) {
-      x => Body(x.error, x.description.map(allowedChars), x.uri.map(u => u))
+      x => Body(x.error, x.description.map(replaceDisallowedChars), x.uri.map(u => u))
     }
 
   /** The JSON as it is. */
@@ -65,6 +65,6 @@ object OAuthError {
   /** RFC 6749 section 5.2: `error_description` MUST NOT include characters outside %x20-21 / %x23-5B / %x5D-7E. A
     * description can quote the request, so the others, `"` and `\\` included, are written as '?'.
     */
-  private def allowedChars(s: String): String =
+  private def replaceDisallowedChars(s: String): String =
     s.map(c => if (c >= 0x20 && c <= 0x7e && c != '"' && c != '\\') c else '?')
 }

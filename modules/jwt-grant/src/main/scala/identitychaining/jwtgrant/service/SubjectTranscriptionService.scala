@@ -25,6 +25,6 @@ object SubjectTranscriptionService {
   /** Users this AS already knows, by the name their domain gives them, e.g. from account linking. Anyone else is
     * refused.
     */
-  def table[F[_]: Applicative](entries: Map[(DomainId, Subject), Subject]): SubjectTranscriptionService[F] =
+  def fromTable[F[_]: Applicative](entries: Map[(DomainId, Subject), Subject]): SubjectTranscriptionService[F] =
     (grant: ValidatedJwtAuthorizationGrant) => entries.get((grant.domain.id, grant.claims.subject)).pure[F]
 }

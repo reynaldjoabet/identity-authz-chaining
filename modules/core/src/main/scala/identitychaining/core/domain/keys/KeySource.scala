@@ -14,5 +14,5 @@ enum KeySource {
   case Static(keys: VerificationKeys)
 
   /** Keys fetched from somewhere, and cached. */
-  case Remote(location: RemoteKeys)
+  case Remote(location: RemoteKeyLocation)
 }

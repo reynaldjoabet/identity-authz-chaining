@@ -9,7 +9,7 @@ final class IssuedToken private (val value: String) {
   override def toString: String = "IssuedToken([redacted])"
 
   override def equals(other: Any): Boolean = other match {
-    case that: IssuedToken => ConstantTime.same(value, that.value)
+    case that: IssuedToken => ConstantTimeEquality.areEqual(value, that.value)
     case _                 => false
   }
 

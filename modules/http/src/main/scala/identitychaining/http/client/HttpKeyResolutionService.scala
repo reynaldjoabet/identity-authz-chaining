@@ -13,7 +13,7 @@ import scala.concurrent.duration.*
 import org.http4s.client.Client
 
 import identitychaining.core.domain.*
-import identitychaining.core.domain.keys.{KeySource, RemoteKeys}
+import identitychaining.core.domain.keys.{KeySource, RemoteKeyLocation}
 import identitychaining.core.domain.metadata.IssuerMetadata
 import identitychaining.core.service.WellKnownService
 import identitychaining.core.service.ports.KeyResolutionService
@@ -26,8 +26,8 @@ final class HttpKeyResolutionService[F[_]: Async] private (
     client: Client[F],
     maxBodyBytes: Int,
     fetchTimeout: FiniteDuration,
-    cache: Ref[F, Map[RemoteKeys, HttpKeyResolutionService.Cached]],
-    locks: Ref[F, Map[RemoteKeys, Mutex[F]]],
+    cache: Ref[F, Map[RemoteKeyLocation, HttpKeyResolutionService.CacheEntry]],
+    locks: Ref[F, Map[RemoteKeyLocation, Mutex[F]]],
     ttl: FiniteDuration,
     minRefreshInterval: FiniteDuration,
     maxStale: FiniteDuration
@@ -37,45 +37,54 @@ final class HttpKeyResolutionService[F[_]: Async] private (
   def keysFor(source: KeySource): F[Either[String, VerificationKeys]] =
     source match {
       case KeySource.Static(keys)     => keys.asRight[String].pure[F]
-      case KeySource.Remote(location) => cached(location, ttl)
+      case KeySource.Remote(location) => keysNoOlderThan(location, ttl)
     }
 
   def refresh(source: KeySource): F[Either[String, VerificationKeys]] =
     source match {
       case KeySource.Static(keys)     => keys.asRight[String].pure[F]
-      case KeySource.Remote(location) => cached(location, minRefreshInterval)
+      case KeySource.Remote(location) => keysNoOlderThan(location, minRefreshInterval)
     }
 
   /** Keys at most `maxAge` old, fetching them if needed. The cache is checked again under the lock, because another
     * request may have fetched while this one waited.
     */
-  private def cached(location: RemoteKeys, maxAge: FiniteDuration): F[Either[String, VerificationKeys]] =
-    answer(location, maxAge).flatMap {
+  private def keysNoOlderThan(
+      location: RemoteKeyLocation,
+      maxAge: FiniteDuration
+  ): F[Either[String, VerificationKeys]] =
+    answerWithoutFetching(location, maxAge).flatMap {
       case Some(result) => result.pure[F]
       case None         =>
         lockFor(location).flatMap {
           _.lock.surround {
-            answer(location, maxAge).flatMap {
+            answerWithoutFetching(location, maxAge).flatMap {
               case Some(result) => result.pure[F]
-              case None => Clock[F].realTimeInstant.flatMap(now => fetch(location).flatMap(record(location, now, _)))
+              case None         =>
+                Clock[F].realTimeInstant.flatMap(now => fetch(location).flatMap(recordFetch(location, now, _)))
             }
           }
         }
     }
 
   /** The answer without fetching, if there is one: keys young enough, or a failure too recent to fetch again. */
-  private def answer(location: RemoteKeys, maxAge: FiniteDuration): F[Option[Either[String, VerificationKeys]]] =
+  private def answerWithoutFetching(
+      location: RemoteKeyLocation,
+      maxAge: FiniteDuration
+  ): F[Option[Either[String, VerificationKeys]]] =
     (Clock[F].realTimeInstant, cache.get.map(_.get(location))).mapN { (now, entry) =>
       entry.flatMap { c =>
         val young = c.keys.filter(_ => c.fetchedAt.plusMillis(maxAge.toMillis).isAfter(now))
         young.map(_.asRight[String]).orElse {
-          c.failure.filter(_ => c.failedAt.plusMillis(minRefreshInterval.toMillis).isAfter(now)).map(staleOr(c, _, now))
+          c.failure
+            .filter(_ => c.failedAt.plusMillis(minRefreshInterval.toMillis).isAfter(now))
+            .map(staleKeysOr(c, _, now))
         }
       }
     }
 
-  private def record(
-      location: RemoteKeys,
+  private def recordFetch(
+      location: RemoteKeyLocation,
       now: Instant,
       result: Either[String, VerificationKeys]
   ): F[Either[String, VerificationKeys]] =
@@ -88,10 +97,10 @@ final class HttpKeyResolutionService[F[_]: Async] private (
               if (before.exists(_.failure.isDefined))
                 logger.info(context(location))(s"Fetched the keys from $location again after a failure")
               else Async[F].unit
-            (all.updated(location, Cached(Some(keys), now, None, now)), (result, log))
+            (all.updated(location, CacheEntry(Some(keys), now, None, now)), (result, log))
           case Left(e) =>
-            val entry  = before.fold(Cached(None, now, Some(e), now))(_.copy(failure = Some(e), failedAt = now))
-            val answer = staleOr(entry, e, now)
+            val entry  = before.fold(CacheEntry(None, now, Some(e), now))(_.copy(failure = Some(e), failedAt = now))
+            val answer = staleKeysOr(entry, e, now)
             val log    = answer match {
               case Right(_) =>
                 logger.warn(context(location))(
@@ -108,25 +117,25 @@ final class HttpKeyResolutionService[F[_]: Async] private (
       }
       .flatMap { case (answer, log) => log.as(answer) }
 
-  private def context(location: RemoteKeys): Map[String, String] =
+  private def context(location: RemoteKeyLocation): Map[String, String] =
     location match {
-      case RemoteKeys.JwksUrl(url)         => Map("jwks_uri" -> url)
-      case RemoteKeys.FromMetadata(issuer) => Map("issuer" -> issuer)
+      case RemoteKeyLocation.JwksUrl(url)         => Map("jwks_uri" -> url)
+      case RemoteKeyLocation.FromMetadata(issuer) => Map("issuer" -> issuer)
     }
 
   /** The last keys fetched if they are less than `maxStale` old, otherwise the error. */
-  private def staleOr(c: Cached, error: String, now: Instant): Either[String, VerificationKeys] =
+  private def staleKeysOr(c: CacheEntry, error: String, now: Instant): Either[String, VerificationKeys] =
     c.keys.filter(_ => c.fetchedAt.plusMillis(maxStale.toMillis).isAfter(now)).toRight(error)
 
-  private def lockFor(location: RemoteKeys): F[Mutex[F]] =
+  private def lockFor(location: RemoteKeyLocation): F[Mutex[F]] =
     Mutex[F].flatMap { fresh =>
       locks.modify(all => all.get(location).fold((all.updated(location, fresh), fresh))(m => (all, m)))
     }
 
-  private def fetch(location: RemoteKeys): F[Either[String, VerificationKeys]] =
+  private def fetch(location: RemoteKeyLocation): F[Either[String, VerificationKeys]] =
     location match {
-      case RemoteKeys.JwksUrl(url)         => fetchJwks(location, url)
-      case RemoteKeys.FromMetadata(issuer) =>
+      case RemoteKeyLocation.JwksUrl(url)         => fetchJwks(location, url)
+      case RemoteKeyLocation.FromMetadata(issuer) =>
         client
           .getJson(WellKnownService.authorizationServer(issuer), maxBodyBytes, fetchTimeout)
           .flatMap {
@@ -152,7 +161,7 @@ final class HttpKeyResolutionService[F[_]: Async] private (
       url      <- HttpsUrl.either(raw).leftMap(e => s"jwks_uri $raw: $e")
     } yield url
 
-  private def fetchJwks(location: RemoteKeys, url: HttpsUrl): F[Either[String, VerificationKeys]] =
+  private def fetchJwks(location: RemoteKeyLocation, url: HttpsUrl): F[Either[String, VerificationKeys]] =
     client.getJson(url, maxBodyBytes, fetchTimeout).flatMap {
       case Left(e)     => e.asLeft[VerificationKeys].pure[F]
       case Right(body) =>
@@ -206,8 +215,8 @@ object HttpKeyResolutionService {
       fetchTimeout: PositiveDuration = PositiveDuration(5, SECONDS),
       maxStale: NonNegativeDuration = NonNegativeDuration(1, HOURS)
   ): F[KeyResolutionService[F]] =
-    (Ref.of[F, Map[RemoteKeys, Cached]](Map.empty), Ref.of[F, Map[RemoteKeys, Mutex[F]]](Map.empty)).mapN {
-      (cache, locks) =>
+    (Ref.of[F, Map[RemoteKeyLocation, CacheEntry]](Map.empty), Ref.of[F, Map[RemoteKeyLocation, Mutex[F]]](Map.empty))
+      .mapN { (cache, locks) =>
         HttpKeyResolutionService[F](
           LoggerFactory[F].getLoggerFromName(LoggerName),
           client,
@@ -219,7 +228,7 @@ object HttpKeyResolutionService {
           minRefreshInterval,
           maxStale
         )
-    }
+      }
 
   /** [[make]] with an Ember client (see [[identitychaining.http.client.emberClient]]), closed when the resource is
     * released.
@@ -230,7 +239,7 @@ object HttpKeyResolutionService {
   private[client] val LoggerName = "identitychaining.http.client.HttpKeyResolutionService"
 
   /** What is known about one location's keys: the last ones fetched, and the last failure if it came after them. */
-  private[client] final case class Cached(
+  private[client] final case class CacheEntry(
       keys: Option[VerificationKeys],
       fetchedAt: Instant,
       failure: Option[String],

@@ -59,7 +59,7 @@ final class TokenExchangeService[F[_]: Sync](
       target  <- EitherT(resolveTarget(request.target))
         .leftMap(e => OAuthError.invalidTarget(e).copy(uri = config.errorUri))
       // A public client is named by its client_id, which it is not proven to own.
-      clientId <- EitherT.fromEither[F](requesterOf(client, form))
+      clientId <- EitherT.fromEither[F](clientIdOf(client, form))
       _        <- EitherT.cond[F](
         target.allowedClients.forall(allowed => clientId.exists(allowed.contains)),
         (),
@@ -67,7 +67,7 @@ final class TokenExchangeService[F[_]: Sync](
       )
       subject <- EitherT(subjectTokens.validate(request.subjectToken, request.subjectTokenType, clientId))
         .leftMap(subjectError)
-      scope   <- EitherT.fromEither[F](narrow(subject.scope, target.scopes, request.scope))
+      scope   <- EitherT.fromEither[F](limitScope(subject.scope, target.scopes, request.scope))
       content <- EitherT(transcription.transcribe(subject, client, target, scope))
         .leftMap(e => OAuthError.invalidTarget(e).copy(uri = config.errorUri))
       _ <- EitherT.cond[F](
@@ -111,7 +111,7 @@ final class TokenExchangeService[F[_]: Sync](
   private def withErrorUri(e: OAuthError): OAuthError =
     if (e.error == OAuthErrorCode.InvalidTarget) e.copy(uri = config.errorUri) else e
 
-  private def requesterOf(
+  private def clientIdOf(
       client: Option[AuthenticatedClient],
       form: TokenRequestForm
   ): Either[OAuthError, Option[ClientId]] =
@@ -127,7 +127,7 @@ final class TokenExchangeService[F[_]: Sync](
     * section 2.5, "controlling scope"). Nothing asked for means all that is allowed. An empty result is refused rather
     * than sent without a scope, which B's AS could read as "no limit".
     */
-  private def narrow(
+  private def limitScope(
       ofToken: Option[Set[Scope]],
       ofTarget: Option[Set[Scope]],
       requested: Option[Set[Scope]]

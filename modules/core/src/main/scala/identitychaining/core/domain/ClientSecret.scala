@@ -5,7 +5,7 @@ final class ClientSecret private (val value: String) {
   override def toString: String = "ClientSecret([redacted])"
 
   override def equals(other: Any): Boolean = other match {
-    case that: ClientSecret => ConstantTime.same(value, that.value)
+    case that: ClientSecret => ConstantTimeEquality.areEqual(value, that.value)
     case _                  => false
   }
 

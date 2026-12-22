@@ -2,7 +2,8 @@ package identitychaining.core.domain.keys
 
 import identitychaining.core.domain.*
 
-enum RemoteKeys derives CanEqual {
+/** Where the keys of another party are published. */
+enum RemoteKeyLocation derives CanEqual {
 
   /** A JWK Set URL entered by an administrator. */
   case JwksUrl(url: HttpsUrl)

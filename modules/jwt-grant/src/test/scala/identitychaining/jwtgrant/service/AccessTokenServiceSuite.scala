@@ -101,8 +101,8 @@ class AccessTokenServiceSuite extends CatsEffectSuite {
 
   test("an unknown subject is refused (section 2.4.2: MUST deny)") {
     val known =
-      SubjectTranscriptionService.table[IO](Map((domainA, Subject("someone@a.example")) -> Subject("someone")))
-    val table = SubjectTranscriptionService.table[IO](Map((domainA, user) -> Subject("doe.john@b.example")))
+      SubjectTranscriptionService.fromTable[IO](Map((domainA, Subject("someone@a.example")) -> Subject("someone")))
+    val table = SubjectTranscriptionService.fromTable[IO](Map((domainA, user) -> Subject("doe.john@b.example")))
     for {
       unknown <- accessTokenService(subjects = known).flatMap(_.handle(basic, jwtBearerForm(grant())))
       mapped  <- accessTokenService(subjects = table).flatMap(_.handle(basic, jwtBearerForm(grant())))

@@ -7,7 +7,7 @@ final class SubjectToken private (val value: String) {
   override def toString: String = "SubjectToken([redacted])"
 
   override def equals(other: Any): Boolean = other match {
-    case that: SubjectToken => ConstantTime.same(value, that.value)
+    case that: SubjectToken => ConstantTimeEquality.areEqual(value, that.value)
     case _                  => false
   }
 

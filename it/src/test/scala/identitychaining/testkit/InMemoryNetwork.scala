@@ -9,7 +9,7 @@ import org.typelevel.log4cats.LoggerFactory
 
 import identitychaining.clientauth.service.ClientAuthenticationService
 import identitychaining.core.domain.*
-import identitychaining.core.domain.keys.{KeySource, RemoteKeys}
+import identitychaining.core.domain.keys.{KeySource, RemoteKeyLocation}
 import identitychaining.core.service.MetadataService
 import identitychaining.core.service.ports.GrantTypeService
 import identitychaining.http.client.HttpKeyResolutionService
@@ -40,7 +40,7 @@ object InMemoryNetwork {
         aEp      <- tokenExchangeService()
         resolver <- HttpKeyResolutionService.make[IO](lazyClient)
         bEp      <- accessTokenService(
-          domains = List(trustedA.copy(keys = KeySource.Remote(RemoteKeys.FromMetadata(aIssuer)))),
+          domains = List(trustedA.copy(keys = KeySource.Remote(RemoteKeyLocation.FromMetadata(aIssuer)))),
           keys = resolver
         )
         bClients <- clientsAt(bIssuer, bTokenEndpoint)

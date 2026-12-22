@@ -43,7 +43,7 @@ object TargetDomainSettings {
 
   /** The domain these settings describe, or why they describe none. */
   def toDomain(s: TargetDomainSettings): Either[String, TargetDomain] = {
-    def all[A](field: String, values: List[String])(f: String => Either[String, A]): Either[String, Set[A]] =
+    def parseAll[A](field: String, values: List[String])(f: String => Either[String, A]): Either[String, Set[A]] =
       values.traverse(v => f(v).left.map(e => s"$field $v: $e")).map(_.toSet)
 
     (
@@ -52,11 +52,11 @@ object TargetDomainSettings {
       s.audienceTokenEndpoint
         .traverse(HttpsUrl.either(_).left.map(e => s"audience_token_endpoint: $e"))
         .map(_.fold(GrantAudience.Issuer)(GrantAudience.TokenEndpoint(_))),
-      all("resource", s.resources)(ResourceUri.either),
-      all("audience", s.audiences)(Audience.either),
-      s.allowedClients.traverse(all("allowed client", _)(ClientId.either)),
-      s.scopes.traverse(all("scope", _)(Scope.either)),
-      all("claim", s.forwardClaims)(ExtraClaimName.either)
+      parseAll("resource", s.resources)(ResourceUri.either),
+      parseAll("audience", s.audiences)(Audience.either),
+      s.allowedClients.traverse(parseAll("allowed client", _)(ClientId.either)),
+      s.scopes.traverse(parseAll("scope", _)(Scope.either)),
+      parseAll("claim", s.forwardClaims)(ExtraClaimName.either)
     ).mapN(TargetDomain.apply).left.map(e => s"target domain ${s.id}: $e")
   }
 

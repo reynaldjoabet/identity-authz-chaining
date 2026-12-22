@@ -19,11 +19,11 @@ object InMemoryClientRepository {
 
   /** Refuses two registrations with the same id. */
   def apply[F[_]: Applicative](clients: List[RegisteredClient]): Either[String, ClientRepository[F]] = {
-    val dupes = clients.groupBy(_.id).collect { case (id, rs) if rs.sizeIs > 1 => id: String }.toList.sorted
+    val duplicates = clients.groupBy(_.id).collect { case (id, rs) if rs.sizeIs > 1 => id: String }.toList.sorted
     Either.cond(
-      dupes.isEmpty,
+      duplicates.isEmpty,
       new InMemoryClientRepository[F](clients),
-      s"client ids registered more than once: ${dupes.mkString(", ")}"
+      s"client ids registered more than once: ${duplicates.mkString(", ")}"
     )
   }
 }

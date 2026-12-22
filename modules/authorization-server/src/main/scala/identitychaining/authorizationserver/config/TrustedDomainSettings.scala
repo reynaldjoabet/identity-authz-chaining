@@ -42,7 +42,7 @@ object TrustedDomainSettings {
 
   /** The domain these settings describe, or why they describe none. */
   def toDomain(s: TrustedDomainSettings): Either[String, TrustedDomain] = {
-    def all[A](field: String, values: List[String])(f: String => Either[String, A]): Either[String, Set[A]] =
+    def parseAll[A](field: String, values: List[String])(f: String => Either[String, A]): Either[String, Set[A]] =
       values.traverse(v => f(v).left.map(e => s"$field $v: $e")).map(_.toSet)
 
     (
@@ -50,9 +50,9 @@ object TrustedDomainSettings {
       IssuerId.either(s.issuer).left.map(e => s"issuer: $e"),
       KeySourceSettings.toDomain(s.keys),
       s.jwtType.filter(_.nonEmpty).fold(ExpectedJwtType.Untyped)(ExpectedJwtType.Explicit(_)).asRight[String],
-      s.scopes.traverse(all("scope", _)(Scope.either)),
-      s.resources.traverse(all("resource", _)(ResourceUri.either)),
-      all("claim", s.copyClaims)(ExtraClaimName.either)
+      s.scopes.traverse(parseAll("scope", _)(Scope.either)),
+      s.resources.traverse(parseAll("resource", _)(ResourceUri.either)),
+      parseAll("claim", s.copyClaims)(ExtraClaimName.either)
     ).mapN(TrustedDomain.apply).left.map(e => s"trusted domain ${s.id}: $e")
   }
 
