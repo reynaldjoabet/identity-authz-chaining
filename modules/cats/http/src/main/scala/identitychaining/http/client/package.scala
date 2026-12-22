@@ -30,7 +30,7 @@ import identitychaining.core.domain.*
   */
 def emberClient[F[_]: {Async, Network}](
     timeout: PositiveDuration = PositiveDuration(10, SECONDS),
-    idleTimeInPool: NonNegativeDuration = NonNegativeDuration(30, SECONDS),
+    idleTimeInPool: PositiveDuration = PositiveDuration(30, SECONDS),
     maxTotal: Int = 64
 ): Resource[F, Client[F]] =
   EmberClientBuilder

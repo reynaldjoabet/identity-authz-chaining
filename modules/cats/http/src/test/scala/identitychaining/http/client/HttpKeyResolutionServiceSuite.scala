@@ -84,7 +84,7 @@ class HttpKeyResolutionServiceSuite extends CatsEffectSuite {
       keys    <- Ref.of[IO, JWKSet](jwks(aKey))
       fetches <- Ref.of[IO, Int](0)
       eager   <- HttpKeyResolutionService
-        .make[IO](domainA(keys, fetches), minRefreshInterval = NonNegativeDuration(0, SECONDS))
+        .make[IO](domainA(keys, fetches), minRefreshInterval = PositiveDuration(0, SECONDS))
       throttled <- HttpKeyResolutionService.make[IO](domainA(keys, fetches))
       _         <- eager.keysFor(fromMetadata) *> throttled.keysFor(fromMetadata)
       _         <- keys.set(jwks(rotated))
@@ -108,7 +108,7 @@ class HttpKeyResolutionServiceSuite extends CatsEffectSuite {
           .flatMap(u => if (u) ok.run(req) else cats.effect.Resource.eval(IO.raiseError(Exception("down"))))
       )
       r <- HttpKeyResolutionService
-        .make[IO](flaky, ttl = NonNegativeDuration(0, SECONDS), minRefreshInterval = NonNegativeDuration(0, SECONDS))
+        .make[IO](flaky, ttl = PositiveDuration(0, SECONDS), minRefreshInterval = PositiveDuration(0, SECONDS))
       _     <- r.keysFor(fromMetadata)
       _     <- up.set(false)
       stale <- r.keysFor(fromMetadata)

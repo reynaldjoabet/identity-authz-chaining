@@ -117,11 +117,11 @@ object HttpKeyResolutionService {
     */
   def make[F[_]: {Async, LoggerFactory}](
       client: Client[F],
-      ttl: NonNegativeDuration = KeyFetchSettings.Default.ttl,
-      minRefreshInterval: NonNegativeDuration = KeyFetchSettings.Default.minRefreshInterval,
+      ttl: PositiveDuration = KeyFetchSettings.Default.ttl,
+      minRefreshInterval: PositiveDuration = KeyFetchSettings.Default.minRefreshInterval,
       maxBodyBytes: ByteLimit = KeyFetchSettings.Default.maxBodyBytes,
       fetchTimeout: PositiveDuration = KeyFetchSettings.Default.fetchTimeout,
-      maxStale: NonNegativeDuration = KeyFetchSettings.Default.maxStale
+      maxStale: PositiveDuration = KeyFetchSettings.Default.maxStale
   ): F[KeyResolutionService[F]] = {
     val settings = KeyFetchSettings(ttl, minRefreshInterval, maxBodyBytes, fetchTimeout, maxStale)
     (Ref.of[F, KeyCache](KeyCache.empty(settings)), Ref.of[F, Map[RemoteKeyLocation, Mutex[F]]](Map.empty)).mapN {

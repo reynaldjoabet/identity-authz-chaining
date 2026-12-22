@@ -18,7 +18,7 @@ final case class SelfIssuedAccessTokenConfig(
     issuer: IssuerId,
     keys: KeySource,
     requireSameClient: Boolean = true,
-    clockSkew: NonNegativeDuration = NonNegativeDuration(30, SECONDS),
+    clockSkew: PositiveDuration = PositiveDuration(30, SECONDS),
     allowedAlgorithms: AllowedAlgorithms = AllowedAlgorithms.all,
     maxTokenBytes: ByteLimit = ByteLimit(16384)
 )

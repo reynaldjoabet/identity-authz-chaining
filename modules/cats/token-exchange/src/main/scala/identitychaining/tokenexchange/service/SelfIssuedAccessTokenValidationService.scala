@@ -27,7 +27,7 @@ final class SelfIssuedAccessTokenValidationService[F[_]: Sync](
     keys: KeySource,
     resolver: KeyResolutionService[F],
     requireSameClient: Boolean = true,
-    clockSkew: NonNegativeDuration = NonNegativeDuration(30, SECONDS),
+    clockSkew: PositiveDuration = PositiveDuration(30, SECONDS),
     allowedAlgorithms: AllowedAlgorithms = AllowedAlgorithms.all,
     maxTokenBytes: ByteLimit = ByteLimit(16384)
 ) extends SubjectTokenValidationService[F] {

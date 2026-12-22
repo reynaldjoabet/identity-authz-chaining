@@ -20,7 +20,7 @@ object HttpKeyResolutionServiceSpec extends ZIOSpecDefault {
 
   private val fromMetadata = KeySource.Remote(RemoteKeyLocation.FromMetadata(aIssuer))
   private val fromJwksUrl  = KeySource.Remote(RemoteKeyLocation.JwksUrl(aJwksUri))
-  private val eager        = KeyFetchSettings(minRefreshInterval = NonNegativeDuration(0, SECONDS))
+  private val eager        = KeyFetchSettings(minRefreshInterval = PositiveDuration(0, SECONDS))
 
   /** A's AS: its metadata and JWK Set, with the number of times the JWK Set was fetched. */
   private final case class DomainA(

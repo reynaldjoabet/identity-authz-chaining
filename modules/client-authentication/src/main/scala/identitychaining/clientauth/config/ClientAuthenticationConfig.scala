@@ -25,7 +25,7 @@ final case class ClientAuthenticationConfig(
     tokenEndpoint: HttpsUrl,
     acceptTokenEndpointAudience: Boolean = false,
     methods: Set[ClientAuthMethod] = ClientAuthMethod.values.toSet,
-    clockSkew: NonNegativeDuration = NonNegativeDuration(30, SECONDS),
+    clockSkew: PositiveDuration = PositiveDuration(30, SECONDS),
     maxAssertionLifetime: PositiveDuration = PositiveDuration(5, MINUTES),
     allowedAlgorithms: AllowedAlgorithms = AllowedAlgorithms.all,
     maxAssertionBytes: ByteLimit = ByteLimit(16384),

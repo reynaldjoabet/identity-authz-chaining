@@ -42,7 +42,7 @@ final case class JwtAuthorizationGrantConfig(
     requireSingleAudience: Boolean = true,
     requireJwtId: Boolean = true,
     requireIssuedAt: Boolean = true,
-    clockSkew: NonNegativeDuration = NonNegativeDuration(30, SECONDS),
+    clockSkew: PositiveDuration = PositiveDuration(30, SECONDS),
     maxGrantLifetime: PositiveDuration = PositiveDuration(5, MINUTES),
     allowedAlgorithms: AllowedAlgorithms = AllowedAlgorithms.all,
     maxAssertionBytes: ByteLimit = ByteLimit(16384),
