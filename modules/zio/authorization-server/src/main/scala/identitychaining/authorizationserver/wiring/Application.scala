@@ -13,7 +13,7 @@ import identitychaining.core.domain.keys.KeySource
 import identitychaining.core.inmemory.InMemoryReplayProtectionService
 import identitychaining.core.service.{GrantTypeService, KeyResolutionService, MetadataService, ReplayProtectionService}
 import identitychaining.http.client.{HttpKeyResolutionService, ZioHttpCommonHttpClient}
-import identitychaining.http.server.{AuthorizationServerRoutes, HealthRoutes}
+import identitychaining.http.server.{AuthorizationServerRoutes, HealthRoutes, RequestIdMiddleware}
 import identitychaining.jwtgrant.config.JwtAuthorizationGrantConfig
 import identitychaining.jwtgrant.domain.TrustedDomain
 import identitychaining.jwtgrant.persistence.InMemoryTrustedDomainRepository
@@ -44,6 +44,7 @@ import identitychaining.tokenexchange.service.{
   *     with its own signing key
   *   - JWT grant (if there are trusted domains): subjects namespaced by domain, the default domain limits on scopes and
   *     resources
+  *   - every response has an `X-Request-Id`, which is also on the lines logged for the request
   *
   * It uses constructors rather than layers, because which services exist depends on the registrations.
   */
@@ -57,7 +58,7 @@ object Application {
       replay <- ZIO.service[ReplayProtectionService]
       routes <- ZIO.fromEither(routes(config, keys, replay)).mapError(InvalidConfiguration(_))
       s = config.server
-      never <- HttpServer.serve(s.host, s.port, routes ++ HealthRoutes.routes) { port =>
+      never <- HttpServer.serve(s.host, s.port, (routes ++ HealthRoutes.routes) @@ RequestIdMiddleware) { port =>
         ZIO.logInfo(s"authorization-server listening on ${s.host}:$port")
       }
     } yield never).provide(

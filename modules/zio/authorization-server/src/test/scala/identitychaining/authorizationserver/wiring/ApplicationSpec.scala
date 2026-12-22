@@ -20,7 +20,7 @@ import identitychaining.core.domain.tokenexchange.TokenExchangeResponse
 import identitychaining.core.http.BasicToken
 import identitychaining.core.inmemory.{InMemoryReplayProtectionService, StaticKeyResolutionService}
 import identitychaining.core.json.readJson
-import identitychaining.http.server.HealthRoutes
+import identitychaining.http.server.{HealthRoutes, RequestIdMiddleware}
 import identitychaining.testkit.{DomainA, DomainB}
 import identitychaining.testkit.TestValues.*
 
@@ -131,8 +131,10 @@ object ApplicationSpec extends ZIOSpecDefault {
         for {
           routes <- wire(file(trust = List(trusted)), asDomainA = false).map(valid)
           bound  <- Promise.make[Nothing, Int]
-          _      <- HttpServer.serve("127.0.0.1", 0, routes ++ HealthRoutes.routes)(bound.succeed(_).unit).forkScoped
-          port   <- bound.await
+          _      <- HttpServer
+            .serve("127.0.0.1", 0, (routes ++ HealthRoutes.routes) @@ RequestIdMiddleware)(bound.succeed(_).unit)
+            .forkScoped
+          port <- bound.await
           at = (request: Request) =>
             request.copy(url = URL.decode(s"http://127.0.0.1:$port${request.path}").toOption.get)
           http    <- ZIO.service[Client]
@@ -152,6 +154,7 @@ object ApplicationSpec extends ZIOSpecDefault {
         } yield assertTrue(
           health == """{"status":"UP"}""",
           unknown.status.code == 404,
+          List(unknown, granted, tooLarge).forall(_.headers.contains("X-Request-Id")),
           granted.status.code == 200,
           tooLarge.status.code == 413
         )

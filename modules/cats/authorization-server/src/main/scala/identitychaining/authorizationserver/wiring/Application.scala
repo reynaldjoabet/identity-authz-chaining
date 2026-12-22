@@ -1,6 +1,6 @@
 package identitychaining.authorizationserver.wiring
 
-import cats.effect.{Async, Resource}
+import cats.effect.{Async, LiftIO, Resource}
 import cats.syntax.all.*
 import com.nimbusds.jose.jwk.JWKSet
 import fs2.io.net.Network
@@ -17,7 +17,7 @@ import identitychaining.core.domain.keys.KeySource
 import identitychaining.core.inmemory.InMemoryReplayProtectionService
 import identitychaining.core.service.{GrantTypeService, KeyResolutionService, MetadataService, ReplayProtectionService}
 import identitychaining.http.client.HttpKeyResolutionService
-import identitychaining.http.server.{AuthorizationServerRoutes, HealthRoutes}
+import identitychaining.http.server.{AuthorizationServerRoutes, HealthRoutes, RequestIdMiddleware}
 import identitychaining.jwtgrant.config.JwtAuthorizationGrantConfig
 import identitychaining.jwtgrant.domain.TrustedDomain
 import identitychaining.jwtgrant.persistence.InMemoryTrustedDomainRepository
@@ -47,15 +47,21 @@ import identitychaining.tokenexchange.service.{
   *     with its own signing key
   *   - JWT grant (if there are trusted domains): subjects namespaced by domain, the default domain limits on scopes and
   *     resources
+  *   - every response has an `X-Request-Id`, which is also on the lines logged for the request
   */
 object Application {
 
-  def server[F[_]: {Async, Network, LoggerFactory}](config: AppConfig): Resource[F, Server] =
+  def server[F[_]: {Async, LiftIO, Network, LoggerFactory}](config: AppConfig): Resource[F, Server] =
     for {
-      keys   <- HttpKeyResolutionService.ember[F]
+      requestIds <- Resource.eval(RequestIdMiddleware.make[F])
+      keys       <- {
+        given LoggerFactory[F] = requestIds.loggerFactory
+        HttpKeyResolutionService.ember[F]
+      }
       replay <- Resource.eval(InMemoryReplayProtectionService.make[F])
       routes <- Resource.eval(Async[F].fromEither(routes[F](config, keys, replay).leftMap(InvalidConfiguration(_))))
-      server <- HttpServer.ember[F](config.server.host, config.server.port, routes <+> HealthRoutes[F])
+      app = requestIds((routes <+> HealthRoutes[F]).orNotFound)
+      server <- HttpServer.ember[F](config.server.host, config.server.port, app)
     } yield server
 
   /** The token endpoint for the grants the registrations turn on, the metadata and the JWK Set, or why the

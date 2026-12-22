@@ -3,7 +3,7 @@ package identitychaining.authorizationserver.wiring
 import cats.effect.{Async, Resource}
 import com.comcast.ip4s.{Host, Port}
 import fs2.io.net.Network
-import org.http4s.HttpRoutes
+import org.http4s.HttpApp
 import org.http4s.ember.server.EmberServerBuilder
 import org.http4s.server.Server
 import org.typelevel.log4cats.LoggerFactory
@@ -14,8 +14,8 @@ import scala.concurrent.duration.*
   */
 object HttpServer {
 
-  /** Serves `routes`, answering 404 to anything else. On shutdown it stops accepting connections and gives requests in
-    * flight up to `shutdownTimeout` to finish.
+  /** Serves `app`. On shutdown it stops accepting connections and gives requests in flight up to `shutdownTimeout` to
+    * finish.
     *
     * @param idleTimeout
     *   a kept-alive connection with no request for this long is closed
@@ -25,7 +25,7 @@ object HttpServer {
   def ember[F[_]: {Async, Network, LoggerFactory}](
       host: Host,
       port: Port,
-      routes: HttpRoutes[F],
+      app: HttpApp[F],
       shutdownTimeout: FiniteDuration = 20.seconds,
       idleTimeout: FiniteDuration = 60.seconds,
       requestHeaderReceiveTimeout: FiniteDuration = 5.seconds,
@@ -35,7 +35,7 @@ object HttpServer {
       .default[F]
       .withHost(host)
       .withPort(port)
-      .withHttpApp(routes.orNotFound)
+      .withHttpApp(app)
       .withShutdownTimeout(shutdownTimeout)
       .withIdleTimeout(idleTimeout)
       .withRequestHeaderReceiveTimeout(requestHeaderReceiveTimeout)
