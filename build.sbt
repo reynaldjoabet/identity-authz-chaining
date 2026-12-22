@@ -23,8 +23,10 @@ ThisBuild / scalacOptions := Seq(
 // rename, etc.) are relative to this project folder.
 // Without it, Scala 3 uses the folder the compiler runs in. With sbt that is the project folder too,
 // so the output is the same, but Metals Doctor can't know that and shows a Semanticdb warning.
-// Setting it also keeps the paths right if the compiler ever runs from another folder.
-ThisBuild / semanticdbOptions ++= Seq("-sourceroot", (ThisBuild / baseDirectory).value.getAbsolutePath)
+// sbt replaces "${BASE}/" with the build's root folder just before compiling (the "/" is required).
+// An absolute path here would be part of the compile cache key, so another checkout of the same code
+// could not reuse the cached results.
+ThisBuild / semanticdbOptions ++= Seq("-sourceroot", "${BASE}/")
 
 // Modules. Business code depends on no I/O library; each technology is its own adapter module; only the app knows
 // about everything (docs/adr/0012-modules-by-technology.md):
