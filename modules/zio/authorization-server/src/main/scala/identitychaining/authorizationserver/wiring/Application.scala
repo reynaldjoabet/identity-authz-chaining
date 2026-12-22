@@ -17,9 +17,21 @@ import identitychaining.clientauth.service.{ClientAuthenticationService, Registe
 import identitychaining.core.domain.*
 import identitychaining.core.domain.keys.KeySource
 import identitychaining.core.inmemory.InMemoryReplayProtectionService
-import identitychaining.core.service.{GrantTypeService, KeyResolutionService, MetadataService, ReplayProtectionService}
+import identitychaining.core.service.{
+  GrantTypeService,
+  KeyResolutionService,
+  MetadataService,
+  ReplayProtectionService,
+  TokenRequestLimiter
+}
 import identitychaining.http.client.{HttpKeyResolutionService, ZioHttpCommonHttpClient}
-import identitychaining.http.server.{AuthorizationServerRoutes, HealthRoutes, Readiness, RequestIdMiddleware}
+import identitychaining.http.server.{
+  AuthorizationServerRoutes,
+  HealthRoutes,
+  LogContext,
+  Readiness,
+  RequestIdMiddleware
+}
 import identitychaining.jwtgrant.config.JwtAuthorizationGrantConfig
 import identitychaining.jwtgrant.domain.TrustedDomain
 import identitychaining.jwtgrant.persistence.InMemoryTrustedDomainRepository
@@ -51,6 +63,7 @@ import identitychaining.tokenexchange.service.{
   *   - JWT grant (if there are trusted domains): subjects namespaced by domain, the default domain limits on scopes and
   *     resources
   *   - every response has an `X-Request-Id`, which is also on the lines logged for the request
+  *   - at most `maxTokenRequests` token requests at a time; one more gets 503 and `Retry-After` at once
   *   - told to stop, it answers `/health/ready` with 503 for `shutdownDrain` before it stops listening
   *
   * It uses constructors rather than layers, because which services exist depends on the registrations.
@@ -65,13 +78,14 @@ object Application {
       _         <- ZIO.foreachDiscard(DeploymentRules.warnings(s.environment, s.outgoingAddresses))(ZIO.logWarning(_))
       keys      <- ZIO.service[KeyResolutionService]
       replay    <- ZIO.service[ReplayProtectionService]
-      routes    <- ZIO.fromEither(routes(config, keys, replay)).mapError(InvalidConfiguration(_))
+      limiter   <- TokenRequestLimiter.make(s.maxTokenRequests)
+      routes    <- ZIO.fromEither(routes(config, keys, replay, limiter)).mapError(InvalidConfiguration(_))
       readiness <- Readiness.make
-      drain = ZIO.logInfo(s"Stopping: not ready for new requests, listening for another ${s.shutdownDrain}") *>
-        readiness.drain(s.shutdownDrain)
+      drain = (ZIO.logInfo("Stopping: not ready for new requests, still listening") @@
+        LogContext.kv("drain" -> s.shutdownDrain)) *> readiness.drain(s.shutdownDrain)
       app = (routes ++ HealthRoutes.routes(readiness)) @@ RequestIdMiddleware
       never <- HttpServer.serve(s.host, s.port, app, beforeStop = drain) { port =>
-        ZIO.logInfo(s"authorization-server listening on ${s.host}:$port")
+        ZIO.logInfo("authorization-server listening") @@ LogContext.kv("host" -> s.host, "port" -> port)
       }
     } yield never).provide(
       ZioHttpCommonHttpClient.live(s.outgoingAddresses),
@@ -86,7 +100,8 @@ object Application {
   def routes(
       config: AppConfig,
       keys: KeyResolutionService,
-      replay: ReplayProtectionService
+      replay: ReplayProtectionService,
+      limiter: TokenRequestLimiter
   ): Either[String, Routes[Any, Nothing]] = {
     val s         = config.server
     val r         = config.registrations
@@ -102,7 +117,7 @@ object Application {
       )
       exchange <- served(r.targetDomains)(tokenExchange(s, _, clients, keys, publicSet))
       grant    <- served(r.trustedDomains)(jwtGrant(s, _, clients, keys, replay))
-      handlers = exchange ++ grant
+      handlers = (exchange ++ grant).map(limiter.limited)
       _ <- Either.cond(handlers.nonEmpty, (), Registrations.NoGrantToServe)
       metadata = MetadataService.authorizationServerMetadata(
         s.issuer,

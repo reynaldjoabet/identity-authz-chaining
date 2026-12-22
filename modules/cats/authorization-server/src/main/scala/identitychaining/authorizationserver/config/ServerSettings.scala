@@ -23,6 +23,7 @@ import identitychaining.core.http.OutgoingAddresses
   * | `ENVIRONMENT`            | `production`        | `development` accepts the public keys of `deploy/local`    |
   * | `ALLOW_PRIVATE_NETWORKS` | `false`             | whether keys may be fetched from private networks          |
   * | `SHUTDOWN_DRAIN_SECONDS` | `5`                 | how long to answer after SIGTERM, with "ready" at 503      |
+  * | `MAX_TOKEN_REQUESTS`     | `256`               | how many token requests run at once; one more gets 503     |
   *
   * The URLs are the public ones, behind TLS; the server itself listens on plain HTTP (see
   * [[identitychaining.authorizationserver.wiring.HttpServer]]).
@@ -36,7 +37,8 @@ final case class ServerSettings(
     signingKey: SigningKey,
     environment: Environment = Environment.Production,
     outgoingAddresses: OutgoingAddresses = OutgoingAddresses.PublicOnly,
-    shutdownDrain: PositiveDuration = ShutdownDrainSetting.Default
+    shutdownDrain: PositiveDuration = ShutdownDrainSetting.Default,
+    maxTokenRequests: TokenRequestLimit = TokenRequestLimitSetting.Default
 )
 
 object ServerSettings {
@@ -52,9 +54,10 @@ object ServerSettings {
         env("SIGNING_KEY").redacted.as[SigningKey],
         env("ENVIRONMENT").default(Environment.Production.value).as[Environment],
         env("ALLOW_PRIVATE_NETWORKS").default("false").as[OutgoingAddresses],
-        env("SHUTDOWN_DRAIN_SECONDS").default(ShutdownDrainSetting.Default.toSeconds.toString).as[PositiveDuration]
-      ).parMapN((host, port, tokenEndpoint, jwksUri, key, environment, addresses, drain) =>
-        ServerSettings(host, port, issuer, tokenEndpoint, jwksUri, key, environment, addresses, drain)
+        env("SHUTDOWN_DRAIN_SECONDS").default(ShutdownDrainSetting.Default.toSeconds.toString).as[PositiveDuration],
+        env("MAX_TOKEN_REQUESTS").default(TokenRequestLimitSetting.Default.toString).as[TokenRequestLimit]
+      ).parMapN((host, port, tokenEndpoint, jwksUri, key, environment, addresses, drain, limit) =>
+        ServerSettings(host, port, issuer, tokenEndpoint, jwksUri, key, environment, addresses, drain, limit)
       )
     }
 }

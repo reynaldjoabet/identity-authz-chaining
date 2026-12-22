@@ -21,6 +21,7 @@ object ConfigDecoders {
   given ConfigDecoder[String, Environment]       = checked(Environment.parse)
   given ConfigDecoder[String, OutgoingAddresses] = checked(OutgoingAddressesSetting.parse)
   given ConfigDecoder[String, PositiveDuration]  = checked(ShutdownDrainSetting.parse)
+  given ConfigDecoder[String, TokenRequestLimit] = checked(TokenRequestLimitSetting.parse)
 
   given ConfigDecoder[String, SigningKey]    = checked(SigningKeySetting.parse)
   given ConfigDecoder[String, Registrations] = checked(Registrations.parse)

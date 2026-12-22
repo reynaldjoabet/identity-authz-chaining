@@ -3,6 +3,8 @@ package identitychaining.authorizationserver.wiring
 import zio.http.{Routes, Server}
 import zio.{Duration, UIO, ZIO, ZLayer, durationInt}
 
+import identitychaining.authorizationserver.config.ShutdownLimit
+
 /** The HTTP server an authorization server runs on: zio-http (Netty), plain HTTP. TLS is ended in front of it (an
   * ingress or a load balancer), which is why the issuer and endpoint URLs are configured rather than taken from
   * requests.
@@ -22,7 +24,7 @@ object HttpServer {
       host: String,
       port: Int,
       routes: Routes[Any, Nothing],
-      shutdownTimeout: Duration = 20.seconds,
+      shutdownTimeout: Duration = Duration.fromScala(ShutdownLimit.RequestsInFlight),
       idleTimeout: Duration = 60.seconds,
       maxHeaderBytes: Int = 16 * 1024,
       beforeStop: UIO[Unit] = ZIO.unit

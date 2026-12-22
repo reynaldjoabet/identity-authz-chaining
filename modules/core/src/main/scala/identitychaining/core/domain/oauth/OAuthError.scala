@@ -2,7 +2,7 @@ package identitychaining.core.domain.oauth
 
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.*
-import scala.concurrent.duration.FiniteDuration
+import scala.concurrent.duration.{FiniteDuration, SECONDS}
 
 import identitychaining.core.domain.*
 import identitychaining.core.json.{makerConfig, mappedCodec}
@@ -43,6 +43,17 @@ object OAuthError {
 
   def keysUnavailable(d: String, retryAfter: FiniteDuration): OAuthError =
     OAuthError(OAuthErrorCode.TemporarilyUnavailable, Some(d), status = 503, retryAfter = Some(retryAfter))
+
+  /** As many token requests as the server takes on are being answered. Nothing was done for this one, so the client can
+    * send it again as it is, a JWT with a `jti` included.
+    */
+  val serverBusy: OAuthError =
+    OAuthError(
+      OAuthErrorCode.TemporarilyUnavailable,
+      Some("the server is busy"),
+      status = 503,
+      retryAfter = Some(FiniteDuration(1, SECONDS))
+    )
 
   /** The JSON body. Written: `error`, `error_description` with only the characters RFC 6749 allows, and `error_uri`.
     * Read: `error` is required and must be 1*NQSCHAR; `error_description` and `error_uri` are optional, `null` counts

@@ -21,6 +21,7 @@ import identitychaining.core.domain.tokenexchange.TokenExchangeResponse
 import identitychaining.core.http.BasicToken
 import identitychaining.core.inmemory.{InMemoryReplayProtectionService, StaticKeyResolutionService}
 import identitychaining.core.json.readJson
+import identitychaining.core.service.TokenRequestLimiter
 import identitychaining.http.server.{HealthRoutes, Readiness, RequestIdMiddleware}
 import identitychaining.testkit.{DomainA, DomainB}
 import identitychaining.testkit.TestValues.*
@@ -51,7 +52,10 @@ object ApplicationSpec extends ZIOSpecDefault {
       ServerSettings("127.0.0.1", 8080, issuer, endpoint, jwksUri, signingKey(key)),
       valid(Registrations.parse(json))
     )
-    InMemoryReplayProtectionService.make.map(Application.routes(config, StaticKeyResolutionService, _))
+    for {
+      replay  <- InMemoryReplayProtectionService.make
+      limiter <- TokenRequestLimiter.make(config.server.maxTokenRequests)
+    } yield Application.routes(config, StaticKeyResolutionService, replay, limiter)
   }
 
   // Both test domains have their token endpoint at /auth/token; the routes match on the path.

@@ -41,7 +41,8 @@ object AppConfigSpec extends ZIOSpecDefault {
           r.exists(_.signingKey.keyId == aKey.getKeyID),
           r.exists(_.environment == Environment.Production),
           r.exists(_.outgoingAddresses == OutgoingAddresses.PublicOnly),
-          r.exists(_.shutdownDrain.toSeconds == 5)
+          r.exists(_.shutdownDrain.toSeconds == 5),
+          r.exists(s => (s.maxTokenRequests: Int) == 256)
         )
       }
     },
@@ -53,7 +54,8 @@ object AppConfigSpec extends ZIOSpecDefault {
         "JWKS_URI"               -> (bJwksUri: String),
         "ENVIRONMENT"            -> "development",
         "ALLOW_PRIVATE_NETWORKS" -> "true",
-        "SHUTDOWN_DRAIN_SECONDS" -> "12"
+        "SHUTDOWN_DRAIN_SECONDS" -> "12",
+        "MAX_TOKEN_REQUESTS"     -> "7"
       )
       server(required ++ all).map { r =>
         assertTrue(
@@ -62,7 +64,8 @@ object AppConfigSpec extends ZIOSpecDefault {
           r.exists(s => (s.jwksUri: String) == (bJwksUri: String)),
           r.exists(_.environment == Environment.Development),
           r.exists(_.outgoingAddresses == OutgoingAddresses.PrivateNetworksAllowed),
-          r.exists(_.shutdownDrain.toSeconds == 12)
+          r.exists(_.shutdownDrain.toSeconds == 12),
+          r.exists(s => (s.maxTokenRequests: Int) == 7)
         )
       }
     },

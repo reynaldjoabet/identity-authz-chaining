@@ -9,6 +9,8 @@ import org.http4s.server.Server
 import org.typelevel.log4cats.LoggerFactory
 import scala.concurrent.duration.*
 
+import identitychaining.authorizationserver.config.ShutdownLimit
+
 /** The HTTP server an authorization server runs on: http4s Ember, plain HTTP. TLS is ended in front of it (an ingress
   * or a load balancer), which is why the issuer and endpoint URLs are configured rather than taken from requests.
   */
@@ -26,7 +28,7 @@ object HttpServer {
       host: Host,
       port: Port,
       app: HttpApp[F],
-      shutdownTimeout: FiniteDuration = 20.seconds,
+      shutdownTimeout: FiniteDuration = ShutdownLimit.RequestsInFlight,
       idleTimeout: FiniteDuration = 60.seconds,
       requestHeaderReceiveTimeout: FiniteDuration = 5.seconds,
       maxHeaderBytes: Int = 16 * 1024

@@ -26,6 +26,7 @@ import identitychaining.core.domain.oauth.GrantType
 import identitychaining.core.domain.tokenexchange.TokenExchangeResponse
 import identitychaining.core.inmemory.{InMemoryReplayProtectionService, StaticKeyResolutionService}
 import identitychaining.core.json.readJson
+import identitychaining.core.service.TokenRequestLimiter
 import identitychaining.testkit.TestValues.*
 import identitychaining.testkit.{DomainA, DomainB}
 
@@ -60,7 +61,10 @@ class ApplicationSuite extends CatsEffectSuite {
       ServerSettings(ipv4"127.0.0.1", port"8080", issuer, endpoint, jwksUri, signingKey(key)),
       valid(read(json))
     )
-    InMemoryReplayProtectionService.make[IO].map(Application.routes[IO](config, StaticKeyResolutionService[IO](), _))
+    for {
+      replay  <- InMemoryReplayProtectionService.make[IO]
+      limiter <- TokenRequestLimiter.make[IO](config.server.maxTokenRequests)
+    } yield Application.routes[IO](config, StaticKeyResolutionService[IO](), replay, limiter)
   }
 
   // Both test domains have their token endpoint at /auth/token; the routes match on the path.

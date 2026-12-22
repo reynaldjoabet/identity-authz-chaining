@@ -79,6 +79,12 @@ class DeploymentRulesSuite extends FunSuite {
     )
   }
 
+  test("the whole shutdown has a limit, longer for a longer drain") {
+    assertEquals(ShutdownLimit.from(Map.empty).toSeconds, 28L)
+    assertEquals(ShutdownLimit.from(Map("SHUTDOWN_DRAIN_SECONDS" -> "60")).toSeconds, 83L)
+    assertEquals(ShutdownLimit.from(Map("SHUTDOWN_DRAIN_SECONDS" -> "soon")).toSeconds, 28L)
+  }
+
   test("the settings are read strictly") {
     assertEquals(Environment.parse("development"), Right(Environment.Development))
     assert(Environment.parse("Production").isLeft)
@@ -86,6 +92,8 @@ class DeploymentRulesSuite extends FunSuite {
     assert(OutgoingAddressesSetting.parse("yes").isLeft)
     assertEquals(ShutdownDrainSetting.parse("0").map(_.toSeconds), Right(0L))
     List("-1", "301", "5s", "").foreach(s => assert(ShutdownDrainSetting.parse(s).isLeft, s))
+    assertEquals(TokenRequestLimitSetting.parse("10").map(n => n: Int), Right(10))
+    List("0", "-1", "many").foreach(s => assert(TokenRequestLimitSetting.parse(s).isLeft, s))
     assertEquals(ShutdownDrainSetting.parse("5").map(_.toSeconds), Right(ShutdownDrainSetting.Default.toSeconds))
   }
 }

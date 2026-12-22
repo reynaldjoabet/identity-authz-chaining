@@ -19,6 +19,7 @@ import identitychaining.core.http.OutgoingAddresses
   * | `ENVIRONMENT`            | `production`        | `development` accepts the public keys of `deploy/local`    |
   * | `ALLOW_PRIVATE_NETWORKS` | `false`             | whether keys may be fetched from private networks          |
   * | `SHUTDOWN_DRAIN_SECONDS` | `5`                 | how long to answer after SIGTERM, with "ready" at 503      |
+  * | `MAX_TOKEN_REQUESTS`     | `256`               | how many token requests run at once; one more gets 503     |
   *
   * The URLs are the public ones, behind TLS; the server itself listens on plain HTTP (see
   * [[identitychaining.authorizationserver.wiring.HttpServer]]).
@@ -32,7 +33,8 @@ final case class ServerSettings(
     signingKey: SigningKey,
     environment: Environment = Environment.Production,
     outgoingAddresses: OutgoingAddresses = OutgoingAddresses.PublicOnly,
-    shutdownDrain: PositiveDuration = ShutdownDrainSetting.Default
+    shutdownDrain: PositiveDuration = ShutdownDrainSetting.Default,
+    maxTokenRequests: TokenRequestLimit = TokenRequestLimitSetting.Default
 )
 
 object ServerSettings {
@@ -48,13 +50,14 @@ object ServerSettings {
         checked("SIGNING_KEY")(SigningKeySetting.parse) ++
         checked("ENVIRONMENT")(Environment.parse).withDefault(Environment.Production) ++
         checked("ALLOW_PRIVATE_NETWORKS")(OutgoingAddressesSetting.parse).withDefault(OutgoingAddresses.PublicOnly) ++
-        checked("SHUTDOWN_DRAIN_SECONDS")(ShutdownDrainSetting.parse).withDefault(ShutdownDrainSetting.Default)
-    ).mapOrFail { case (host, port, issuer, tokenEndpoint, jwksUri, key, environment, addresses, drain) =>
+        checked("SHUTDOWN_DRAIN_SECONDS")(ShutdownDrainSetting.parse).withDefault(ShutdownDrainSetting.Default) ++
+        checked("MAX_TOKEN_REQUESTS")(TokenRequestLimitSetting.parse).withDefault(TokenRequestLimitSetting.Default)
+    ).mapOrFail { case (host, port, issuer, tokenEndpoint, jwksUri, key, environment, addresses, drain, limit) =>
       val base = issuer.stripSuffix("/")
       for {
         token <- tokenEndpoint.fold(HttpsUrl.either(s"$base/token"))(Right(_)).left.map(invalid("TOKEN_ENDPOINT", _))
         jwks  <- jwksUri.fold(HttpsUrl.either(s"$base/jwks"))(Right(_)).left.map(invalid("JWKS_URI", _))
-      } yield ServerSettings(host, port, issuer, token, jwks, key, environment, addresses, drain)
+      } yield ServerSettings(host, port, issuer, token, jwks, key, environment, addresses, drain, limit)
     }
 
   private def port(s: String): Either[String, Int] =

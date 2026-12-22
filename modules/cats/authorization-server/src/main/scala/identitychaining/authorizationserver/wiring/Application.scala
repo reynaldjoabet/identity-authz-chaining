@@ -21,7 +21,13 @@ import identitychaining.clientauth.service.{ClientAuthenticationService, Registe
 import identitychaining.core.domain.*
 import identitychaining.core.domain.keys.KeySource
 import identitychaining.core.inmemory.InMemoryReplayProtectionService
-import identitychaining.core.service.{GrantTypeService, KeyResolutionService, MetadataService, ReplayProtectionService}
+import identitychaining.core.service.{
+  GrantTypeService,
+  KeyResolutionService,
+  MetadataService,
+  ReplayProtectionService,
+  TokenRequestLimiter
+}
 import identitychaining.http.client.HttpKeyResolutionService
 import identitychaining.http.server.{AuthorizationServerRoutes, HealthRoutes, Readiness, RequestIdMiddleware}
 import identitychaining.jwtgrant.config.JwtAuthorizationGrantConfig
@@ -54,6 +60,7 @@ import identitychaining.tokenexchange.service.{
   *   - JWT grant (if there are trusted domains): subjects namespaced by domain, the default domain limits on scopes and
   *     resources
   *   - every response has an `X-Request-Id`, which is also on the lines logged for the request
+  *   - at most `maxTokenRequests` token requests at a time; one more gets 503 and `Retry-After` at once
   *   - told to stop, it answers `/health/ready` with 503 for `shutdownDrain` before it stops listening
   */
 object Application {
@@ -68,8 +75,11 @@ object Application {
         given LoggerFactory[F] = requestIds.loggerFactory
         HttpKeyResolutionService.ember[F](s.outgoingAddresses)
       }
-      replay    <- Resource.eval(InMemoryReplayProtectionService.make[F])
-      routes    <- Resource.eval(Async[F].fromEither(routes[F](config, keys, replay).leftMap(InvalidConfiguration(_))))
+      replay  <- Resource.eval(InMemoryReplayProtectionService.make[F])
+      limiter <- Resource.eval(TokenRequestLimiter.make[F](s.maxTokenRequests))
+      routes  <- Resource.eval(
+        Async[F].fromEither(routes[F](config, keys, replay, limiter).leftMap(InvalidConfiguration(_)))
+      )
       readiness <- Resource.eval(Readiness.make[F])
       app = requestIds((routes <+> HealthRoutes[F](readiness)).orNotFound)
       server <- HttpServer.ember[F](s.host, s.port, app)
@@ -87,7 +97,8 @@ object Application {
   def routes[F[_]: Async](
       config: AppConfig,
       keys: KeyResolutionService[F],
-      replay: ReplayProtectionService[F]
+      replay: ReplayProtectionService[F],
+      limiter: TokenRequestLimiter[F]
   ): Either[String, HttpRoutes[F]] = {
     val s         = config.server
     val r         = config.registrations
@@ -103,7 +114,7 @@ object Application {
       )
       exchange <- r.targetDomains.toNel.traverse(ds => tokenExchange[F](s, ds.toList, clients, keys, publicSet))
       grant    <- r.trustedDomains.toNel.traverse(ds => jwtGrant[F](s, ds.toList, clients, keys, replay))
-      handlers = exchange.toList ++ grant.toList
+      handlers = (exchange.toList ++ grant.toList).map(limiter.limited)
       _ <- Either.cond(handlers.nonEmpty, (), Registrations.NoGrantToServe)
       metadata = MetadataService.authorizationServerMetadata(
         s.issuer,

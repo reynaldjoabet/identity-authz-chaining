@@ -149,7 +149,9 @@ JWT grant. A configuration error is logged in one line and the process exits wit
 It runs as in production unless `ENVIRONMENT=development` is set: the keys and the client secret of `deploy/local` are
 then refused. If the other domains are on a private network, set `ALLOW_PRIVATE_NETWORKS=true`, or their keys are not
 fetched. On SIGTERM `/health/ready` answers 503 for `SHUTDOWN_DRAIN_SECONDS` (5) while the server goes on answering, then
-requests in flight get up to 20 seconds, so let the orchestrator wait longer than both together (Kubernetes waits 30).
+requests in flight get up to 20 seconds. The process ends 3 seconds after that even if something hangs, so after 28 in
+all; let the orchestrator wait longer (Kubernetes waits 30). At most `MAX_TOKEN_REQUESTS` (256) token requests are
+answered at the same time, and one more gets 503 with `Retry-After`.
 
 The cats and the ZIO server read the same settings and the same file, and answer alike; run either.
 
