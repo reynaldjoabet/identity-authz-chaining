@@ -10,13 +10,13 @@ import scala.concurrent.duration.*
 import identitychaining.core.domain.*
 import identitychaining.core.domain.oauth.BasicCredentials
 import identitychaining.core.http.BasicToken
-import identitychaining.core.service.OutgoingHttpService
+import identitychaining.core.service.CommonHttpClient
 
-/** The [[identitychaining.core.service.OutgoingHttpService]] adapter on an http4s client. Redirects are followed only
-  * if `client` does so.
+/** The [[identitychaining.core.service.CommonHttpClient]] adapter on an http4s client. Redirects are followed only if
+  * `client` does so.
   */
-final class Http4sOutgoingHttpService[F[_]: Async](client: Client[F]) extends OutgoingHttpService[F] {
-  import Http4sOutgoingHttpService.*
+final class Http4sCommonHttpClient[F[_]: Async](client: Client[F]) extends CommonHttpClient[F] {
+  import Http4sCommonHttpClient.*
 
   def getJson(url: HttpsUrl, maxBodyBytes: ByteLimit, timeout: PositiveDuration): F[Either[String, Array[Byte]]] =
     client.getJson(url, maxBodyBytes, timeout)
@@ -31,7 +31,7 @@ final class Http4sOutgoingHttpService[F[_]: Async](client: Client[F]) extends Ou
     client.postForm(url, UrlForm(form*), basic.map(authorization), maxBodyBytes, timeout)
 }
 
-object Http4sOutgoingHttpService {
+object Http4sCommonHttpClient {
 
   /** On an [[emberClient]], closed when the resource is released.
     *
@@ -41,8 +41,8 @@ object Http4sOutgoingHttpService {
     */
   def ember[F[_]: {Async, Network}](
       timeout: PositiveDuration = PositiveDuration(10, SECONDS)
-  ): Resource[F, OutgoingHttpService[F]] =
-    emberClient[F](timeout = timeout).map(client => Http4sOutgoingHttpService[F](client))
+  ): Resource[F, CommonHttpClient[F]] =
+    emberClient[F](timeout = timeout).map(client => Http4sCommonHttpClient[F](client))
 
   private def authorization(basic: BasicCredentials): Authorization =
     Authorization(Credentials.Token(AuthScheme.Basic, BasicToken.encode(basic)))

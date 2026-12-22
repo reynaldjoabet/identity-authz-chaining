@@ -6,14 +6,14 @@ import scala.concurrent.duration.*
 
 import identitychaining.client.domain.{ChainingClientError, RemoteAuthorizationServer}
 import identitychaining.core.domain.*
-import identitychaining.core.service.{OutgoingHttpService, WellKnownService}
+import identitychaining.core.service.{CommonHttpClient, WellKnownService}
 
 /** Finds ASes from published metadata: which AS protects a resource (RFC 9728), and where an AS's token endpoint is
   * (RFC 8414). Usable on its own, e.g. to fill in a [[identitychaining.client.config.ChainingClientConfig]] at
   * start-up.
   */
 final class DiscoveryService[F[_]: Monad](
-    http: OutgoingHttpService[F],
+    http: CommonHttpClient[F],
     maxBodyBytes: ByteLimit = ByteLimit(256 * 1024),
     timeout: PositiveDuration = PositiveDuration(10, SECONDS)
 ) {

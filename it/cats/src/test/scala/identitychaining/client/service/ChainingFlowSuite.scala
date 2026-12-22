@@ -10,7 +10,7 @@ import identitychaining.client.domain.{ChainingClientError, ClientCredentials, R
 import identitychaining.core.domain.*
 import identitychaining.core.domain.jwtgrant.AccessTokenResponse
 import identitychaining.core.domain.tokenexchange.ExchangeTarget
-import identitychaining.http.client.Http4sOutgoingHttpService
+import identitychaining.http.client.Http4sCommonHttpClient
 import identitychaining.testkit.DomainA.*
 import identitychaining.testkit.InMemoryNetwork
 import identitychaining.testkit.TestValues.*
@@ -26,7 +26,7 @@ class ChainingFlowSuite extends CatsEffectSuite {
   private val config = ChainingClientConfig(homeA, creds, Map(bIssuer -> creds))
 
   private def client(cfg: ChainingClientConfig = config) =
-    InMemoryNetwork().map(c => ChainingClientService[IO](cfg, Http4sOutgoingHttpService[IO](c)))
+    InMemoryNetwork().map(c => ChainingClientService[IO](cfg, Http4sCommonHttpClient[IO](c)))
 
   private def accessTokenOf(
       result: Either[ChainingClientError, AccessTokenResponse]

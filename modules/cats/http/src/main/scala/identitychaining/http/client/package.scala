@@ -12,11 +12,11 @@ import scala.concurrent.duration.*
 import identitychaining.core.domain.*
 
 // Outgoing HTTP. Every call the library makes to another party goes through the two methods below: postForm for
-// token requests, getJson for metadata and JWK Sets. Other modules call them through Http4sOutgoingHttpService.
+// token requests, getJson for metadata and JWK Sets. Other modules call them through Http4sCommonHttpClient.
 
-/** The http4s Ember client the library uses when the caller gives none: `Http4sOutgoingHttpService.ember` and
+/** The http4s Ember client the library uses when the caller gives none: `Http4sCommonHttpClient.ember` and
   * `HttpKeyResolutionService.ember` each open one. To share one connection pool, open it once here and pass it to
-  * `Http4sOutgoingHttpService` and `HttpKeyResolutionService.make`.
+  * `Http4sCommonHttpClient` and `HttpKeyResolutionService.make`.
   *
   * Ember does not follow redirects, which is what these calls need: a redirect could move a key fetch to a host the
   * configuration never named. TLS uses the JVM's default trust store.

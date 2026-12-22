@@ -13,13 +13,13 @@ import identitychaining.core.domain.oauth.BasicCredentials
 import identitychaining.http.server.BasicAuthorization
 import identitychaining.testkit.TestValues.*
 
-class Http4sOutgoingHttpServiceSuite extends CatsEffectSuite {
+class Http4sCommonHttpClientSuite extends CatsEffectSuite {
 
   private val limit   = ByteLimit(16)
   private val timeout = PositiveDuration(5, SECONDS)
 
   private def answering(status: Status, body: String) =
-    Http4sOutgoingHttpService[IO](Client.fromHttpApp(HttpApp[IO](_ => IO.pure(Response[IO](status).withEntity(body)))))
+    Http4sCommonHttpClient[IO](Client.fromHttpApp(HttpApp[IO](_ => IO.pure(Response[IO](status).withEntity(body)))))
 
   test("getJson returns a 200's body and fails on any other status") {
     for {
@@ -42,7 +42,7 @@ class Http4sOutgoingHttpServiceSuite extends CatsEffectSuite {
   }
 
   test("a request that takes too long is a failure") {
-    Http4sOutgoingHttpService[IO](Client.fromHttpApp(HttpApp[IO](_ => IO.never)))
+    Http4sCommonHttpClient[IO](Client.fromHttpApp(HttpApp[IO](_ => IO.never)))
       .getJson(aJwksUri, limit, PositiveDuration(50, MILLISECONDS))
       .map(r => assert(r.left.exists(_.contains("timed out")), r))
   }
@@ -59,7 +59,7 @@ class Http4sOutgoingHttpServiceSuite extends CatsEffectSuite {
           resp <- BadRequest("no")
         } yield resp
       }
-      result <- Http4sOutgoingHttpService[IO](Client.fromHttpApp(app))
+      result <- Http4sCommonHttpClient[IO](Client.fromHttpApp(app))
         .postForm(aTokenEndpoint, List("scope" -> "a b"), Some(credentials), limit, timeout)
       got <- seen.get
     } yield {
@@ -71,13 +71,13 @@ class Http4sOutgoingHttpServiceSuite extends CatsEffectSuite {
 
   test("without credentials there is no Authorization header") {
     val app = HttpApp[IO](req => Ok(req.headers.get[Authorization].isDefined.toString))
-    Http4sOutgoingHttpService[IO](Client.fromHttpApp(app))
+    Http4sCommonHttpClient[IO](Client.fromHttpApp(app))
       .postForm(aTokenEndpoint, Nil, None, limit, timeout)
       .map(r => assertEquals(r.map((_, body) => String(body, "UTF-8")), Right("false")))
   }
 
   test("over Ember, an unreachable host is a failure, not an exception") {
-    Http4sOutgoingHttpService
+    Http4sCommonHttpClient
       .ember[IO]()
       .use(_.getJson(valid(HttpsUrl.either("https://127.0.0.1:1/")), limit, timeout))
       .map(r => assert(r.left.exists(_.contains("failed")), r))

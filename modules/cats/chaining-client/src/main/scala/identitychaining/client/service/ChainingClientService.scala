@@ -10,7 +10,7 @@ import identitychaining.client.domain.{ChainingClientError, ClientCredentials, R
 import identitychaining.core.domain.*
 import identitychaining.core.domain.jwtgrant.{AccessTokenRequest, AccessTokenResponse}
 import identitychaining.core.domain.tokenexchange.{ExchangeTarget, TokenExchangeRequest, TokenExchangeResponse}
-import identitychaining.core.service.OutgoingHttpService
+import identitychaining.core.service.CommonHttpClient
 
 /** The client side of RFC 10092, for a client in domain A: find B's AS, exchange a token at A's AS for a JWT grant, and
   * present the grant at B's AS for an access token.
@@ -19,13 +19,13 @@ import identitychaining.core.service.OutgoingHttpService
   * some other way.
   *
   * @param http
-  *   how requests are sent, e.g. `identitychaining.http.client.Http4sOutgoingHttpService.ember(config.timeout)`
+  *   how requests are sent, e.g. `identitychaining.http.client.Http4sCommonHttpClient.ember(config.timeout)`
   */
-final class ChainingClientService[F[_]: Sync](config: ChainingClientConfig, http: OutgoingHttpService[F]) {
+final class ChainingClientService[F[_]: Sync](config: ChainingClientConfig, http: CommonHttpClient[F]) {
   private type Result[A] = EitherT[F, ChainingClientError, A]
 
-  /** How this client finds other ASes, over the same [[identitychaining.core.service.OutgoingHttpService]], with the
-    * same limits.
+  /** How this client finds other ASes, over the same [[identitychaining.core.service.CommonHttpClient]], with the same
+    * limits.
     */
   val discovery: DiscoveryService[F] = DiscoveryService[F](http, config.maxBodyBytes, config.timeout)
 

@@ -8,8 +8,8 @@ Status: accepted, 2026-12-22
 
 ## Decision
 
-- `core.service.OutgoingHttpService` is the port: `getJson` and `postForm`, with the size limit and timeout part of every call (ADR 5). It is in `core` because two modules need it: the client calls it and `http` implements it.
-- `http.client.Http4sOutgoingHttpService` is the adapter.
+- `core.service.CommonHttpClient` is the port: `getJson` and `postForm`, with the size limit and timeout part of every call (ADR 5). It is in `core` because two modules need it: the client calls it and `http` implements it.
+- `http.client.Http4sCommonHttpClient` is the adapter.
 - `chaining-client` depends only on `core`. Its services take the port, and have no `ember` constructors: the caller picks the adapter.
 - `HttpKeyResolutionService` keeps calling http4s directly: it is itself an adapter.
 

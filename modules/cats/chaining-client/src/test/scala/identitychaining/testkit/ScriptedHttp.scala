@@ -4,16 +4,16 @@ import cats.effect.{IO, Ref}
 
 import identitychaining.core.domain.*
 import identitychaining.core.domain.oauth.{BasicCredentials, TokenRequestForm}
-import identitychaining.core.service.OutgoingHttpService
+import identitychaining.core.service.CommonHttpClient
 
-/** An [[identitychaining.core.service.OutgoingHttpService]] with fixed answers per URL that records what was sent. A
-  * URL with no answer fails, as an unreachable host does.
+/** A [[identitychaining.core.service.CommonHttpClient]] with fixed answers per URL that records what was sent. A URL
+  * with no answer fails, as an unreachable host does.
   */
 final class ScriptedHttp private (
     documents: Map[HttpsUrl, String],
     answers: Map[HttpsUrl, (Int, String)],
     sent: Ref[IO, List[ScriptedHttp.Request]]
-) extends OutgoingHttpService[IO] {
+) extends CommonHttpClient[IO] {
   import ScriptedHttp.Request
 
   /** The requests made, first one first. */
