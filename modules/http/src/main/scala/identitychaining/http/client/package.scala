@@ -12,11 +12,11 @@ import scala.concurrent.duration.*
 import identitychaining.core.domain.*
 
 // Outgoing HTTP. Every call the library makes to another party goes through the two methods below: postForm for
-// ChainingClientService's token requests, getJson for DiscoveryService's metadata and the key resolvers' JWK Sets.
+// token requests, getJson for metadata and JWK Sets. Other modules call them through Http4sOutgoingHttpService.
 
-/** The http4s Ember client the library uses when the caller gives none: `ChainingClientService.ember`,
-  * `DiscoveryService.ember` and `KeyResolutionService.ember` each open one. To share one connection pool, open it once
-  * here and pass it to their constructors that take a `Client`.
+/** The http4s Ember client the library uses when the caller gives none: `Http4sOutgoingHttpService.ember` and
+  * `HttpKeyResolutionService.ember` each open one. To share one connection pool, open it once here and pass it to
+  * `Http4sOutgoingHttpService` and `HttpKeyResolutionService.make`.
   *
   * Ember does not follow redirects, which is what these calls need: a redirect could move a key fetch to a host the
   * configuration never named. TLS uses the JVM's default trust store.
@@ -49,7 +49,7 @@ def emberClient[F[_]: {Async, Network}](
 extension [F[_]: Async](client: Client[F]) {
 
   /** GETs a JSON document, such as metadata or a JWK Set, and returns its body. Any status but 200 is an error. */
-  private[identitychaining] def getJson(
+  private[client] def getJson(
       url: HttpsUrl,
       maxBodyBytes: Int,
       timeout: FiniteDuration
@@ -64,7 +64,7 @@ extension [F[_]: Async](client: Client[F]) {
   /** POSTs a form, such as a token request, and returns the status and the body whatever the status: an OAuth error
     * answers 400 or 401 with a JSON body (RFC 6749 section 5.2) that the caller reads.
     */
-  private[identitychaining] def postForm(
+  private[client] def postForm(
       url: HttpsUrl,
       form: UrlForm,
       authorization: Option[Authorization],

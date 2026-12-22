@@ -1,23 +1,20 @@
 package identitychaining.client.service
 
-import cats.effect.{Async, Resource}
+import cats.Monad
 import cats.syntax.all.*
-import fs2.io.net.Network
-import org.http4s.client.Client
 import scala.concurrent.duration.*
 
 import identitychaining.client.domain.{ChainingClientError, RemoteAuthorizationServer}
 import identitychaining.core.domain.*
 import identitychaining.core.domain.metadata.{IssuerMetadata, ProtectedResourceMetadata}
-import identitychaining.core.service.WellKnownService
-import identitychaining.http.client.{emberClient, getJson}
+import identitychaining.core.service.{OutgoingHttpService, WellKnownService}
 
 /** Finds ASes from published metadata: which AS protects a resource (RFC 9728), and where an AS's token endpoint is
   * (RFC 8414). Usable on its own, e.g. to fill in a [[identitychaining.client.config.ChainingClientConfig]] at
   * start-up.
   */
-final class DiscoveryService[F[_]: Async](
-    client: Client[F],
+final class DiscoveryService[F[_]: Monad](
+    http: OutgoingHttpService[F],
     maxBodyBytes: ByteLimit = ByteLimit(256 * 1024),
     timeout: PositiveDuration = PositiveDuration(10, SECONDS)
 ) {
@@ -30,7 +27,7 @@ final class DiscoveryService[F[_]: Async](
     WellKnownService.protectedResource(resource) match {
       case Left(e)    => InvalidResponse(e).asLeft[List[IssuerId]].pure[F]
       case Right(url) =>
-        client.getJson(url, maxBodyBytes, timeout).map {
+        http.getJson(url, maxBodyBytes, timeout).map {
           _.leftMap(Transport(_)).flatMap { body =>
             for {
               md      <- ProtectedResourceMetadata.parse(body).leftMap(e => InvalidResponse(s"resource metadata: $e"))
@@ -45,7 +42,7 @@ final class DiscoveryService[F[_]: Async](
 
   /** An AS's token endpoint from its RFC 8414 metadata, whose `issuer` MUST be the one asked for (section 3.3). */
   def authorizationServer(issuer: IssuerId): F[Either[ChainingClientError, RemoteAuthorizationServer]] =
-    client.getJson(WellKnownService.authorizationServer(issuer), maxBodyBytes, timeout).map {
+    http.getJson(WellKnownService.authorizationServer(issuer), maxBodyBytes, timeout).map {
       _.leftMap(Transport(_)).flatMap { body =>
         for {
           md  <- IssuerMetadata.parse(body).leftMap(e => InvalidResponse(s"issuer metadata: $e"))
@@ -55,12 +52,4 @@ final class DiscoveryService[F[_]: Async](
         } yield RemoteAuthorizationServer(issuer, te)
       }
     }
-}
-
-object DiscoveryService {
-
-  /** On an Ember HTTP client (see [[identitychaining.http.client.emberClient]]), closed when the resource is released.
-    */
-  def ember[F[_]: {Async, Network}]: Resource[F, DiscoveryService[F]] =
-    emberClient[F]().map(client => DiscoveryService[F](client))
 }

@@ -1,12 +1,9 @@
 package identitychaining.client.service
 
 import cats.data.{EitherT, Ior}
-import cats.effect.{Async, Resource}
+import cats.effect.Sync
 import cats.syntax.all.*
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
-import fs2.io.net.Network
-import org.http4s.client.Client
-import org.http4s.UrlForm
 
 import identitychaining.client.config.ChainingClientConfig
 import identitychaining.client.domain.{ChainingClientError, ClientCredentials, RemoteAuthorizationServer}
@@ -15,23 +12,28 @@ import identitychaining.core.domain.jwtgrant.{AccessTokenRequest, AccessTokenRes
 import identitychaining.core.domain.oauth.{AccessTokenType, OAuthError}
 import identitychaining.core.domain.tokenexchange.{TokenExchangeRequest, TokenExchangeResponse}
 import identitychaining.core.json.readJson
-import identitychaining.http.client.{emberClient, postForm}
+import identitychaining.core.service.OutgoingHttpService
 
 /** The client side of RFC 10092, for a client in domain A: find B's AS, exchange a token at A's AS for a JWT grant, and
   * present the grant at B's AS for an access token.
   *
   * [[chain]] does all three. [[exchange]] and [[requestAccessToken]] are the single steps, for callers that find B's AS
   * some other way.
+  *
+  * @param http
+  *   how requests are sent, e.g. `identitychaining.http.client.Http4sOutgoingHttpService.ember(config.timeout)`
   */
-final class ChainingClientService[F[_]: Async](config: ChainingClientConfig, client: Client[F]) {
+final class ChainingClientService[F[_]: Sync](config: ChainingClientConfig, http: OutgoingHttpService[F]) {
   import ChainingClientError.*
 
   private type Result[A] = EitherT[F, ChainingClientError, A]
 
   private val clientAuth = ClientAuthenticationParametersService[F](config.assertionLifetime)
 
-  /** How this client finds other ASes, with the same HTTP client and limits. */
-  val discovery: DiscoveryService[F] = DiscoveryService[F](client, config.maxBodyBytes, config.timeout)
+  /** How this client finds other ASes, over the same [[identitychaining.core.service.OutgoingHttpService]], with the
+    * same limits.
+    */
+  val discovery: DiscoveryService[F] = DiscoveryService[F](http, config.maxBodyBytes, config.timeout)
 
   /** An access token for `resource` in domain B, for the user of `subjectToken` (RFC 10092 section 2.1).
     *
@@ -124,10 +126,9 @@ final class ChainingClientService[F[_]: Async](config: ChainingClientConfig, cli
       credentials: ClientCredentials,
       params: List[(String, String)]
   ): F[Either[ChainingClientError, A]] =
-    clientAuth.of(as, credentials).flatMap { case (extra, header) =>
-      val form = UrlForm((params ++ extra)*)
-      client
-        .postForm(as.tokenEndpoint, form, header, config.maxBodyBytes, config.timeout)
+    clientAuth.of(as, credentials).flatMap { case (extra, basic) =>
+      http
+        .postForm(as.tokenEndpoint, params ++ extra, basic, config.maxBodyBytes, config.timeout)
         .map(_.leftMap(Transport(_)).flatMap { case (status, body) => read[A](status, body) })
     }
 
@@ -140,13 +141,4 @@ final class ChainingClientService[F[_]: Async](config: ChainingClientConfig, cli
         case Right(e) => Left(ChainingClientError.OAuth(e.copy(status = status)))
         case Left(_)  => Left(InvalidResponse(s"token endpoint returned $status"))
       }
-}
-
-object ChainingClientService {
-
-  /** On an [[identitychaining.http.client.emberClient]] with the config's timeout, closed when the resource is
-    * released.
-    */
-  def ember[F[_]: {Async, Network}](config: ChainingClientConfig): Resource[F, ChainingClientService[F]] =
-    emberClient[F](timeout = config.timeout).map(client => ChainingClientService[F](config, client))
 }

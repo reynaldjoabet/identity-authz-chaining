@@ -13,9 +13,10 @@
 | 9 | [In-memory adapters first; one instance per authorization server](0009-in-memory-adapters-single-instance.md) | accepted |
 | 10 | [TLS is ended in front of the servers](0010-tls-ended-in-front.md) | accepted |
 | 11 | [`private[pkg]` per module; the root package rename is pending](0011-private-scope-and-root-package.md) | accepted |
-| 12 | [Pure modules in the middle, one adapter module per technology](0012-modules-by-technology.md) | accepted; partly superseded by 14 |
+| 12 | [Pure modules in the middle, one adapter module per technology](0012-modules-by-technology.md) | accepted; partly superseded by 14, 15 |
 | 13 | [One authorization server app; the registrations choose its grants](0013-one-authorization-server-app.md) | accepted |
 | 14 | [Ports live in `service`, not in a folder of their own](0014-ports-next-to-services.md) | accepted |
+| 15 | [The chaining client reaches HTTP through a port](0015-chaining-client-behind-a-port.md) | accepted |
 
 A new record takes the next number. To change a decision, add a record that supersedes the old one and mark the old
 one `superseded by N`.

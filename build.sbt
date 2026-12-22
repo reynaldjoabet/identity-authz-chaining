@@ -33,7 +33,7 @@ ThisBuild / semanticdbOptions ++= Seq("-sourceroot", "${BASE}/")
 //
 //   authorization-server (app) -> token-exchange, jwt-grant -> client-authentication -> core
 //   authorization-server (app) -> http                                                -> core
-//   chaining-client                                         -> http                   -> core
+//   chaining-client                                                                   -> core
 //
 // Inside a module: domain <- service <- adapters. Each module's tests may use the test kits of
 // the modules it depends on ("test->test").
@@ -98,10 +98,12 @@ lazy val http = project
     ) ++ testDependencies
   )
 
-/** The client in domain A that chains to domain B (RFC 10092 section 2.1). */
+/** The client in domain A that chains to domain B (RFC 10092 section 2.1). Its caller passes the HTTP adapter from
+  * `http`.
+  */
 lazy val chainingClient = project
   .in(file("modules/chaining-client"))
-  .dependsOn(http % "compile->compile;test->test")
+  .dependsOn(core % "compile->compile;test->test")
   .settings(
     name := "identity-authz-chaining-chaining-client",
     libraryDependencies ++= testDependencies
@@ -137,6 +139,7 @@ lazy val it = project
   .in(file("it"))
   .dependsOn(
     chainingClient % "compile->compile;test->test",
+    http           % "compile->compile;test->test",
     tokenExchange  % "compile->compile;test->test",
     jwtGrant       % "compile->compile;test->test"
   )
