@@ -43,19 +43,19 @@ object TestValues {
   inline def scopes(inline a: String): Set[Scope]                   = Set(Scope(a))
   inline def scopes(inline a: String, inline b: String): Set[Scope] = Set(Scope(a), Scope(b))
 
-  def ecKey(kid: String): ECKey = new ECKeyGenerator(Curve.P_256).keyID(kid).generate()
+  def ecKey(kid: String): ECKey = ECKeyGenerator(Curve.P_256).keyID(kid).generate()
 
-  def jwks(key: JWK): VerificationKeys = valid(VerificationKeys.either(new JWKSet(key.toPublicJWK)))
+  def jwks(key: JWK): VerificationKeys = valid(VerificationKeys.either(JWKSet(key.toPublicJWK)))
 
   def signingKey(key: JWK): SigningKey = valid(SigningKey.from(key))
 
   def basic: Option[BasicCredentials] = Some(BasicCredentials(clientId, clientSecret.value))
 
   def sign(key: ECKey, typ: Option[String], claims: JWTClaimsSet): String = {
-    val base  = new JWSHeader.Builder(JWSAlgorithm.ES256).keyID(key.getKeyID)
-    val typed = typ.fold(base)(t => base.`type`(new JOSEObjectType(t)))
-    val jwt   = new SignedJWT(typed.build(), claims)
-    jwt.sign(new ECDSASigner(key))
+    val base  = JWSHeader.Builder(JWSAlgorithm.ES256).keyID(key.getKeyID)
+    val typed = typ.fold(base)(t => base.`type`(JOSEObjectType(t)))
+    val jwt   = SignedJWT(typed.build(), claims)
+    jwt.sign(ECDSASigner(key))
     jwt.serialize()
   }
 

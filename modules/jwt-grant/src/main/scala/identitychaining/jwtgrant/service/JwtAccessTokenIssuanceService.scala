@@ -21,10 +21,10 @@ import identitychaining.jwtgrant.domain.{GrantedAccess, IssuedAccessToken, Valid
 final class JwtAccessTokenIssuanceService[F[_]: Sync](config: JwtAuthorizationGrantConfig, key: SigningKey)
     extends AccessTokenIssuanceService[F] {
 
-  private val typ = new JOSEObjectType("at+jwt")
+  private val typ = JOSEObjectType("at+jwt")
 
   /** For resource servers that verify the tokens. */
-  def publicJwks: JWKSet = new JWKSet(key.publicJwk)
+  def publicJwks: JWKSet = JWKSet(key.publicJwk)
 
   def issue(
       grant: ValidatedJwtAuthorizationGrant,
@@ -34,7 +34,7 @@ final class JwtAccessTokenIssuanceService[F[_]: Sync](config: JwtAuthorizationGr
     Clock[F].realTimeInstant.flatMap { now =>
       val exp = now.plusMillis(config.accessTokenTtl.toMillis)
       Sync[F].delay {
-        val base     = access.claims.foldLeft(new JWTClaimsSet.Builder()) { case (b, (k, v)) => b.claim(k, v) }
+        val base     = access.claims.foldLeft(JWTClaimsSet.Builder()) { case (b, (k, v)) => b.claim(k, v) }
         val scoped   = access.scope.fold(base)(s => base.claim("scope", Scope.render(s)))
         val withAud  = access.resource.orElse(config.defaultAudience).fold(scoped)(a => scoped.audience(a))
         val withClnt = client.fold(withAud)(c => withAud.claim("client_id", c.id))

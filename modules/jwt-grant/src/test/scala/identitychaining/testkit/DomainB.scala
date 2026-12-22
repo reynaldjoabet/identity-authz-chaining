@@ -41,10 +41,10 @@ object DomainB {
   ): IO[AccessTokenService[IO]] =
     (clientsAt(bIssuer, bTokenEndpoint), InMemoryReplayProtectionService.make[IO]).mapN { (clients, replay) =>
       (
-        new AccessTokenService[IO](
+        AccessTokenService[IO](
           config,
           clients,
-          new JwtAuthorizationGrantValidationService[IO](
+          JwtAuthorizationGrantValidationService[IO](
             config,
             valid(InMemoryTrustedDomainRepository[IO](domains)),
             keys,
@@ -52,14 +52,15 @@ object DomainB {
           ),
           subjects,
           AuthorizationPolicyService.domainLimits[IO],
-          new JwtAccessTokenIssuanceService[IO](config, signingKey(bKey))
+          JwtAccessTokenIssuanceService[IO](config, signingKey(bKey))
         )
       )
     }
 
   /** A valid grant's claims, to tweak in negative tests. */
   def grantClaims(now: Instant = Instant.now()): JWTClaimsSet.Builder =
-    new JWTClaimsSet.Builder()
+    JWTClaimsSet
+      .Builder()
       .issuer(aIssuer)
       .subject(user)
       .audience(bIssuer)

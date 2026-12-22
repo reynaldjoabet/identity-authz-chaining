@@ -75,10 +75,10 @@ object AuthorizationServerRoutes {
       }
     }
 
-  private val jwkSetType = new MediaType("application", "jwk-set+json")
+  private val jwkSetType = MediaType("application", "jwk-set+json")
 
   private def pathOf(url: String): Either[String, String] =
-    Try(new URI(url)).toEither
+    Try(URI(url)).toEither
       .leftMap(e => s"$url: ${e.getMessage}")
       .map(u => Option(u.getRawPath).filter(_.nonEmpty).getOrElse("/"))
 
@@ -99,7 +99,7 @@ object AuthorizationServerRoutes {
               error[F](OAuthError.invalidRequest("request body is too large").copy(status = 413)).pure[F]
             else {
               val charset = req.charset.getOrElse(Charset.`UTF-8`)
-              UrlForm.decodeString(charset)(new String(bytes, charset.nioCharset)) match {
+              UrlForm.decodeString(charset)(String(bytes, charset.nioCharset)) match {
                 case Left(_)    => error[F](OAuthError.invalidRequest("body is not a valid form")).pure[F]
                 case Right(raw) =>
                   val form = TokenRequestForm(raw.values.view.mapValues(_.toList).toMap)

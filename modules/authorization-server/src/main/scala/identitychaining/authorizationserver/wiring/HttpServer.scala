@@ -22,7 +22,7 @@ object HttpServer {
     * @param requestHeaderReceiveTimeout
     *   a client must send its request headers within this, so slow clients cannot hold connections open
     */
-  def ember[F[_]: Async: Network: LoggerFactory](
+  def ember[F[_]: {Async, Network, LoggerFactory}](
       host: Host,
       port: Port,
       routes: HttpRoutes[F],

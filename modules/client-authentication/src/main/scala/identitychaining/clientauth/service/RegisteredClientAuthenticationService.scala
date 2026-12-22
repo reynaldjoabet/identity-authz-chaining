@@ -177,7 +177,11 @@ final class RegisteredClientAuthenticationService[F[_]: Sync](
     }
   }
 
-  private def checkClaims(c: JWTClaimsSet, now: Instant, failed: OAuthError): Either[OAuthError, (JwtId, Instant)] =
+  private def checkClaims(
+      c: JWTClaimsSet,
+      now: Instant,
+      failed: OAuthError
+  ): Either[OAuthError, (jti: JwtId, expiresAt: Instant)] =
     for {
       _ <- JwtService.audiences(c) match {
         case aud :: Nil if aud == config.issuer                                              => Right(())
@@ -193,7 +197,7 @@ final class RegisteredClientAuthenticationService[F[_]: Sync](
         failed
       )
       jti <- JwtId.either(Option(c.getJWTID).getOrElse("")).leftMap(_ => failed)
-    } yield (jti, exp)
+    } yield (jti = jti, expiresAt = exp)
 
   /** RFC 10070 gives client assertions the type `client-authentication+jwt`; older clients send none or `JWT`. */
   private object ClientAssertionType {

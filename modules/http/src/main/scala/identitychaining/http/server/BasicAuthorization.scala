@@ -21,7 +21,7 @@ private[http] object BasicAuthorization {
       case None                                                                   => Right(None)
       case Some(Credentials.Token(scheme, token68)) if scheme == AuthScheme.Basic =>
         val decoded = for {
-          raw <- Try(new String(Base64.getDecoder.decode(token68), StandardCharsets.UTF_8)).toOption
+          raw <- Try(String(Base64.getDecoder.decode(token68), StandardCharsets.UTF_8)).toOption
           colon = raw.indexOf(':')
           if colon > 0
           id     <- Try(URLDecoder.decode(raw.take(colon), StandardCharsets.UTF_8)).toOption

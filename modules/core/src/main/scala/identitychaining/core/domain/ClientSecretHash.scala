@@ -17,13 +17,13 @@ final class ClientSecretHash private (private val bytes: Array[Byte]) {
 }
 
 object ClientSecretHash {
-  def of(secret: ClientSecret): ClientSecretHash = new ClientSecretHash(digest(secret.value))
+  def of(secret: ClientSecret): ClientSecretHash = ClientSecretHash(digest(secret.value))
 
   /** A stored hash, as 64 hex digits. */
   def fromHex(hex: String): Either[String, ClientSecretHash] =
     Either.cond(
       hex.matches("[0-9a-fA-F]{64}"),
-      new ClientSecretHash(hex.grouped(2).map(Integer.parseInt(_, 16).toByte).toArray),
+      ClientSecretHash(hex.grouped(2).map(Integer.parseInt(_, 16).toByte).toArray),
       "Should be a SHA-256 as 64 hex digits"
     )
 

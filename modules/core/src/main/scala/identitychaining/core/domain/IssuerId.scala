@@ -14,7 +14,7 @@ object IssuerId extends RefinedSubtype[String, IssuerUrlConstraint] {
 final class IssuerUrlConstraint
 
 object IssuerUrlConstraint {
-  given Constraint[String, IssuerUrlConstraint] with {
+  given Constraint[String, IssuerUrlConstraint] {
     override inline def test(inline value: String): Boolean = UriChecks.https(value, allowQuery = false)
     override inline def message: String = "Should be an https URL with a host and no query or fragment"
   }

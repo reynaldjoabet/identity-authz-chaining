@@ -35,14 +35,14 @@ object SigningKey {
       _   <- Either.cond(jwk.isPrivate, (), "signing key must be a private key")
       key <- jwk match {
         case ec: ECKey =>
-          Try(new SigningKey(ec, ECDSA.resolveAlgorithm(ec.getCurve), new ECDSASigner(ec))).toEither.left.map(e =>
+          Try(SigningKey(ec, ECDSA.resolveAlgorithm(ec.getCurve), ECDSASigner(ec))).toEither.left.map(e =>
             s"EC signing key: ${e.getMessage}"
           )
         case rsa: RSAKey =>
           if (rsa.getModulus.decodeToBigInteger.bitLength < VerificationKeys.MinRsaBits)
             Left(s"RSA signing key must have at least ${VerificationKeys.MinRsaBits} bits")
           else
-            Try(new SigningKey(rsa, JWSAlgorithm.RS256, new RSASSASigner(rsa))).toEither.left.map(e =>
+            Try(SigningKey(rsa, JWSAlgorithm.RS256, RSASSASigner(rsa))).toEither.left.map(e =>
               s"RSA signing key: ${e.getMessage}"
             )
         case other => Left(s"unsupported signing key type ${other.getKeyType}")

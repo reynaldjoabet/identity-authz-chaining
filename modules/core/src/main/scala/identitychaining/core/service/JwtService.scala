@@ -18,7 +18,7 @@ private[identitychaining] object JwtService {
     * `kid`, and `typ`.
     */
   def sign(key: SigningKey, typ: JOSEObjectType, claims: JWTClaimsSet): String = {
-    val jwt = new SignedJWT(new JWSHeader.Builder(key.algorithm).`type`(typ).keyID(key.keyId).build(), claims)
+    val jwt = SignedJWT(JWSHeader.Builder(key.algorithm).`type`(typ).keyID(key.keyId).build(), claims)
     jwt.sign(key.signer)
     jwt.serialize()
   }
@@ -30,7 +30,7 @@ private[identitychaining] object JwtService {
   def verify(jwt: SignedJWT, keys: VerificationKeys): Option[Boolean] = {
     val candidates = Option(JWKMatcher.forJWSHeader(jwt.getHeader)) match {
       case None          => Nil
-      case Some(matcher) => new JWKSelector(matcher).select(keys).asScala.toList
+      case Some(matcher) => JWKSelector(matcher).select(keys).asScala.toList
     }
     if (candidates.isEmpty) None
     else Some(candidates.exists(k => verifier(k).exists(v => Try(jwt.verify(v)).getOrElse(false))))
@@ -38,18 +38,18 @@ private[identitychaining] object JwtService {
 
   private def verifier(key: JWK): Option[JWSVerifier] =
     key match {
-      case k: ECKey  => Try(new ECDSAVerifier(k.toPublicJWK)).toOption
-      case k: RSAKey => Try(new RSASSAVerifier(k.toPublicJWK)).toOption
+      case k: ECKey  => Try(ECDSAVerifier(k.toPublicJWK)).toOption
+      case k: RSAKey => Try(RSASSAVerifier(k.toPublicJWK)).toOption
       case _         => None
     }
 
-  def parse(compact: String, maxBytes: Int): Either[String, (SignedJWT, JWTClaimsSet)] =
+  def parse(compact: String, maxBytes: Int): Either[String, (jwt: SignedJWT, claims: JWTClaimsSet)] =
     if (compact.length > maxBytes) Left("too large")
     else
       for {
         jwt    <- Try(SignedJWT.parse(compact)).toEither.left.map(e => s"not a signed JWT: ${e.getMessage}")
         claims <- Try(jwt.getJWTClaimsSet).toEither.left.map(e => s"bad claims set: ${e.getMessage}")
-      } yield (jwt, claims)
+      } yield (jwt = jwt, claims = claims)
 
   def stringClaim(c: JWTClaimsSet, name: String): Either[String, Option[String]] =
     Try(Option(c.getStringClaim(name))).toEither.left.map(_ => s"$name must be a string")

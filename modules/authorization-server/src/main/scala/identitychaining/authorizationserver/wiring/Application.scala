@@ -51,7 +51,7 @@ import identitychaining.tokenexchange.service.{
   */
 object Application {
 
-  def server[F[_]: Async: Network: LoggerFactory](config: AppConfig): Resource[F, Server] =
+  def server[F[_]: {Async, Network, LoggerFactory}](config: AppConfig): Resource[F, Server] =
     for {
       keys   <- HttpKeyResolutionService.ember[F]
       replay <- Resource.eval(InMemoryReplayProtectionService.make[F])
@@ -69,10 +69,10 @@ object Application {
   ): Either[String, HttpRoutes[F]] = {
     val s         = config.server
     val r         = config.registrations
-    val publicSet = new JWKSet(s.signingKey.publicJwk)
+    val publicSet = JWKSet(s.signingKey.publicJwk)
     for {
       clientRepository <- InMemoryClientRepository[F](r.clients)
-      clients = new RegisteredClientAuthenticationService[F](
+      clients = RegisteredClientAuthenticationService[F](
         ClientAuthenticationConfig(s.issuer, s.tokenEndpoint),
         clientRepository,
         keys,
@@ -108,13 +108,13 @@ object Application {
       repository <- InMemoryTargetDomainRepository[F](targets)
       ownKeys    <- VerificationKeys.either(publicSet)
       config = TokenExchangeConfig(s.issuer, s.tokenEndpoint)
-    } yield new TokenExchangeService[F](
+    } yield TokenExchangeService[F](
       config,
       clients,
       repository,
-      new SelfIssuedAccessTokenValidationService[F](s.issuer, KeySource.Static(ownKeys), keys),
+      SelfIssuedAccessTokenValidationService[F](s.issuer, KeySource.Static(ownKeys), keys),
       ClaimsTranscriptionService.forwardConfigured[F],
-      new JwtAuthorizationGrantIssuanceService[F](config, s.signingKey)
+      JwtAuthorizationGrantIssuanceService[F](config, s.signingKey)
     )
 
   private def jwtGrant[F[_]: Async](
@@ -126,13 +126,13 @@ object Application {
   ): Either[String, GrantTypeService[F]] =
     InMemoryTrustedDomainRepository[F](trusted).map { repository =>
       val config = JwtAuthorizationGrantConfig(s.issuer, s.tokenEndpoint)
-      new AccessTokenService[F](
+      AccessTokenService[F](
         config,
         clients,
-        new JwtAuthorizationGrantValidationService[F](config, repository, keys, replay),
+        JwtAuthorizationGrantValidationService[F](config, repository, keys, replay),
         SubjectTranscriptionService.namespaced[F],
         AuthorizationPolicyService.domainLimits[F],
-        new JwtAccessTokenIssuanceService[F](config, s.signingKey)
+        JwtAccessTokenIssuanceService[F](config, s.signingKey)
       )
     }
 }

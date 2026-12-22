@@ -34,7 +34,7 @@ class RegisteredClientAuthenticationServiceSuite extends CatsEffectSuite {
           )
         )
       )
-      new RegisteredClientAuthenticationService[IO](config, repository, StaticKeyResolutionService[IO](), replay)
+      RegisteredClientAuthenticationService[IO](config, repository, StaticKeyResolutionService[IO](), replay)
     }
 
   private def assertion(
@@ -48,7 +48,8 @@ class RegisteredClientAuthenticationServiceSuite extends CatsEffectSuite {
     sign(
       jwtKey,
       typ,
-      new JWTClaimsSet.Builder()
+      JWTClaimsSet
+        .Builder()
         .issuer(iss)
         .subject(sub)
         .audience(aud)

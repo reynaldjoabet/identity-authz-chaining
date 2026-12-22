@@ -25,7 +25,7 @@ object ServerTestValues {
           RegisteredClient(clientId, RegisteredCredential.Secret(clientSecret.hash)) :: extra.toList
         )
       )
-      new RegisteredClientAuthenticationService[IO](
+      RegisteredClientAuthenticationService[IO](
         ClientAuthenticationConfig(issuer, tokenEndpoint),
         repository,
         StaticKeyResolutionService[IO](),

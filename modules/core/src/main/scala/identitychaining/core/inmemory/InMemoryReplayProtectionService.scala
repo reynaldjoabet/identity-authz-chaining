@@ -34,7 +34,7 @@ object InMemoryReplayProtectionService {
 
   /** An empty store. */
   def make[F[_]: Sync]: F[ReplayProtectionService[F]] =
-    Ref.of[F, Seen](Seen(Map.empty, Instant.MIN)).map(new InMemoryReplayProtectionService[F](_))
+    Ref.of[F, Seen](Seen(Map.empty, Instant.MIN)).map(InMemoryReplayProtectionService[F](_))
 
   private final case class Seen(until: Map[(String, JwtId), Instant], nextSweep: Instant)
 }

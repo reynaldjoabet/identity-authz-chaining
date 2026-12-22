@@ -11,7 +11,7 @@ object WellKnownService {
 
   /** RFC 8414 section 3: `/.well-known/oauth-authorization-server`, between the host and the issuer's path. */
   def authorizationServer(issuer: IssuerId): HttpsUrl = {
-    val uri = new URI(issuer)
+    val uri = URI(issuer)
     // An IssuerId is an https URL without query or fragment, so adding to its path keeps it an HttpsUrl.
     HttpsUrl.assume(s"https://${uri.getRawAuthority}/.well-known/oauth-authorization-server${pathOf(uri)}")
   }
@@ -24,7 +24,7 @@ object WellKnownService {
     * resource identifier with a query is refused: RFC 9728 discourages it, and where the query goes is not defined.
     */
   def protectedResource(resource: HttpsUrl): Either[String, HttpsUrl] =
-    Try(new URI(resource)).toEither.leftMap(_.getMessage).flatMap { uri =>
+    Try(URI(resource)).toEither.leftMap(_.getMessage).flatMap { uri =>
       if (uri.getRawQuery != null) Left("resource identifiers with a query are not supported")
       else HttpsUrl.either(s"https://${uri.getRawAuthority}/.well-known/oauth-protected-resource${pathOf(uri)}")
     }

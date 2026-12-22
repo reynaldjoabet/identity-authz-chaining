@@ -50,7 +50,7 @@ object KeySourceSettings {
       out.writeRawVal(x.toPublicJWKSet.toString.getBytes(StandardCharsets.UTF_8))
 
     def decodeValue(in: JsonReader, default: JWKSet): JWKSet =
-      Try(JWKSet.parse(new String(in.readRawValAsBytes(), StandardCharsets.UTF_8))).toOption
+      Try(JWKSet.parse(String(in.readRawValAsBytes(), StandardCharsets.UTF_8))).toOption
         .map(_.toPublicJWKSet)
         .getOrElse(in.decodeError("jwks: Should be a JWK Set"))
   }

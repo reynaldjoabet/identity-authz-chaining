@@ -5,7 +5,7 @@ import scala.util.Try
 
 private[core] object UriChecks {
   def https(value: String, allowQuery: Boolean): Boolean =
-    Try(new URI(value)).toOption.exists { u =>
+    Try(URI(value)).toOption.exists { u =>
       "https".equals(u.getScheme) &&
       u.getHost != null && u.getHost.nonEmpty &&
       u.getRawFragment == null &&
@@ -13,5 +13,5 @@ private[core] object UriChecks {
     }
 
   def absoluteWithoutFragment(value: String): Boolean =
-    Try(new URI(value)).toOption.exists(u => u.isAbsolute && u.getRawFragment == null)
+    Try(URI(value)).toOption.exists(u => u.isAbsolute && u.getRawFragment == null)
 }

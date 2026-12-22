@@ -16,7 +16,7 @@ class JwtServiceSuite extends FunSuite {
   private val skew = 30.seconds
 
   private def claims(exp: Option[Long], iat: Option[Long] = None, nbf: Option[Long] = None): JWTClaimsSet = {
-    val b = new JWTClaimsSet.Builder()
+    val b = JWTClaimsSet.Builder()
     exp.foreach(s => b.expirationTime(Date.from(now.plusSeconds(s))))
     iat.foreach(s => b.issueTime(Date.from(now.plusSeconds(s))))
     nbf.foreach(s => b.notBeforeTime(Date.from(now.plusSeconds(s))))
@@ -50,15 +50,15 @@ class JwtServiceSuite extends FunSuite {
 
   test("sign puts the key's kid and the typ in the header, and the keys verify it") {
     val key    = ecKey("sign-1")
-    val signed = JwtService.sign(signingKey(key), new JOSEObjectType("at+jwt"), claims(exp = Some(60)))
-    val parsed = JwtService.parse(signed, 16384).map(_._1)
+    val signed = JwtService.sign(signingKey(key), JOSEObjectType("at+jwt"), claims(exp = Some(60)))
+    val parsed = JwtService.parse(signed, 16384).map(_.jwt)
     assertEquals(parsed.map(_.getHeader.getKeyID), Right("sign-1"))
     assertEquals(parsed.map(_.getHeader.getType.getType), Right("at+jwt"))
     assertEquals(parsed.map(JwtService.verify(_, jwks(key))), Right(Some(true)))
   }
 
   test("extraClaims leaves out the claims the AS sets itself, and nulls") {
-    val c = new JWTClaimsSet.Builder().subject("alice").claim("email", "a@example.com").claim("nothing", null).build()
+    val c = JWTClaimsSet.Builder().subject("alice").claim("email", "a@example.com").claim("nothing", null).build()
     assertEquals(JwtService.extraClaims(c).keySet.map(n => n: String), Set("email"))
   }
 }

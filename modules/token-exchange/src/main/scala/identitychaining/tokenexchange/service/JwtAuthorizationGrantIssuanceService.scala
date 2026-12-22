@@ -22,7 +22,7 @@ import identitychaining.tokenexchange.domain.{JwtAuthorizationGrant, TargetDomai
 final class JwtAuthorizationGrantIssuanceService[F[_]: Sync](config: TokenExchangeConfig, key: SigningKey) {
 
   /** For B's AS, which verifies the grants: serve it at the `jwks_uri` of this AS's metadata. */
-  def publicJwks: JWKSet = new JWKSet(key.publicJwk)
+  def publicJwks: JWKSet = JWKSet(key.publicJwk)
 
   def issue(
       content: TranscribedClaims,
@@ -34,7 +34,7 @@ final class JwtAuthorizationGrantIssuanceService[F[_]: Sync](config: TokenExchan
       val byLifetime = now.plusMillis(config.grantLifetime.toMillis)
       val exp        = subjectExpiresAt.filter(_.isBefore(byLifetime)).filter(_.isAfter(now)).getOrElse(byLifetime)
       Sync[F].delay {
-        val builder = content.claims.foldLeft(new JWTClaimsSet.Builder()) { case (b, (name, value)) =>
+        val builder = content.claims.foldLeft(JWTClaimsSet.Builder()) { case (b, (name, value)) =>
           b.claim(name, value)
         }
         val withScope = content.scope.fold(builder)(s => builder.claim("scope", Scope.render(s)))

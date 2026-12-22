@@ -21,7 +21,7 @@ object PositiveDuration extends RefinedSubtype[FiniteDuration, PositiveDurationC
 final class PositiveDurationConstraint
 
 object PositiveDurationConstraint {
-  given Constraint[FiniteDuration, PositiveDurationConstraint] with {
+  given Constraint[FiniteDuration, PositiveDurationConstraint] {
     override inline def test(inline value: FiniteDuration): Boolean = value > Duration.Zero
     override inline def message: String                             = "Should be longer than zero"
   }

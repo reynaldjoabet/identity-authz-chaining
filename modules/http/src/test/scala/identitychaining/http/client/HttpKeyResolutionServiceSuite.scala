@@ -105,7 +105,7 @@ class HttpKeyResolutionServiceSuite extends CatsEffectSuite {
       flaky = Client[IO](req =>
         cats.effect.Resource
           .eval(up.get)
-          .flatMap(u => if (u) ok.run(req) else cats.effect.Resource.eval(IO.raiseError(new Exception("down"))))
+          .flatMap(u => if (u) ok.run(req) else cats.effect.Resource.eval(IO.raiseError(Exception("down"))))
       )
       r <- HttpKeyResolutionService
         .make[IO](flaky, ttl = NonNegativeDuration(0, SECONDS), minRefreshInterval = NonNegativeDuration(0, SECONDS))
@@ -127,7 +127,7 @@ class HttpKeyResolutionServiceSuite extends CatsEffectSuite {
       }
     ).keyID("weak").build()
     for {
-      keys    <- Ref.of[IO, JWKSet](new JWKSet(java.util.List.of(aKey.toPublicJWK, weak)))
+      keys    <- Ref.of[IO, JWKSet](JWKSet(java.util.List.of(aKey.toPublicJWK, weak)))
       fetches <- Ref.of[IO, Int](0)
       got     <- HttpKeyResolutionService.make[IO](domainA(keys, fetches)).flatMap(_.keysFor(fromMetadata))
     } yield assertEquals(kids(got), List("2813308004"))

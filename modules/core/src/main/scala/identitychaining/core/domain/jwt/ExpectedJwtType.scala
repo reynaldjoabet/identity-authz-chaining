@@ -25,7 +25,7 @@ enum ExpectedJwtType derives CanEqual {
   /** The `typ` to put on a JWT that this expectation accepts. */
   def headerValue: JOSEObjectType = this match {
     case Untyped         => JOSEObjectType.JWT
-    case Explicit(value) => new JOSEObjectType(value)
+    case Explicit(value) => JOSEObjectType(value)
   }
 }
 

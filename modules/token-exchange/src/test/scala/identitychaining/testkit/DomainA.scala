@@ -42,18 +42,18 @@ object DomainA {
       requireSameClient: Boolean = true
   ): IO[TokenExchangeService[IO]] =
     clientsAt(aIssuer, aTokenEndpoint).map { clients =>
-      new TokenExchangeService[IO](
+      TokenExchangeService[IO](
         config,
         clients,
         valid(InMemoryTargetDomainRepository[IO](targets)),
-        new SelfIssuedAccessTokenValidationService[IO](
+        SelfIssuedAccessTokenValidationService[IO](
           aIssuer,
           KeySource.Static(jwks(aKey)),
           StaticKeyResolutionService[IO](),
           requireSameClient = requireSameClient
         ),
         transcription,
-        new JwtAuthorizationGrantIssuanceService[IO](config, signingKey(aKey))
+        JwtAuthorizationGrantIssuanceService[IO](config, signingKey(aKey))
       )
     }
 
@@ -72,7 +72,8 @@ object DomainA {
         sign(
           key,
           Some(typ),
-          new JWTClaimsSet.Builder()
+          JWTClaimsSet
+            .Builder()
             .issuer(issuer)
             .subject(user)
             .audience("https://api.a.example/")

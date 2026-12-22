@@ -61,6 +61,6 @@ object DiscoveryService {
 
   /** On an Ember HTTP client (see [[identitychaining.http.client.emberClient]]), closed when the resource is released.
     */
-  def ember[F[_]: Async: Network]: Resource[F, DiscoveryService[F]] =
-    emberClient[F]().map(client => new DiscoveryService[F](client))
+  def ember[F[_]: {Async, Network}]: Resource[F, DiscoveryService[F]] =
+    emberClient[F]().map(client => DiscoveryService[F](client))
 }

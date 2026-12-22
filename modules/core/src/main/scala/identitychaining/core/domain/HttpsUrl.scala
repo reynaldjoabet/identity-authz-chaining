@@ -12,7 +12,7 @@ object HttpsUrl extends RefinedSubtype[String, HttpsUrlConstraint] {
 final class HttpsUrlConstraint
 
 object HttpsUrlConstraint {
-  given Constraint[String, HttpsUrlConstraint] with {
+  given Constraint[String, HttpsUrlConstraint] {
     override inline def test(inline value: String): Boolean = UriChecks.https(value, allowQuery = true)
     override inline def message: String                     = "Should be an https URL with a host and no fragment"
   }

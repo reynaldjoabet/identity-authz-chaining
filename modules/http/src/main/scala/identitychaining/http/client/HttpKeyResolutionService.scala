@@ -156,7 +156,7 @@ final class HttpKeyResolutionService[F[_]: Async] private (
     client.getJson(url, maxBodyBytes, fetchTimeout).flatMap {
       case Left(e)     => e.asLeft[VerificationKeys].pure[F]
       case Right(body) =>
-        Either.catchNonFatal(JWKSet.parse(new String(body, "UTF-8"))) match {
+        Either.catchNonFatal(JWKSet.parse(String(body, "UTF-8"))) match {
           case Left(e)    => s"JWK Set at $url does not parse: ${e.getMessage}".asLeft[VerificationKeys].pure[F]
           case Right(set) =>
             VerificationKeys.dropWeak(set) match {
@@ -198,7 +198,7 @@ object HttpKeyResolutionService {
     *   when fetching fails, keys fetched less than this long ago are still used, so a domain that is down for a while
     *   does not stop its users at once
     */
-  def make[F[_]: Async: LoggerFactory](
+  def make[F[_]: {Async, LoggerFactory}](
       client: Client[F],
       ttl: NonNegativeDuration = NonNegativeDuration(10, MINUTES),
       minRefreshInterval: NonNegativeDuration = NonNegativeDuration(30, SECONDS),
@@ -208,7 +208,7 @@ object HttpKeyResolutionService {
   ): F[KeyResolutionService[F]] =
     (Ref.of[F, Map[RemoteKeys, Cached]](Map.empty), Ref.of[F, Map[RemoteKeys, Mutex[F]]](Map.empty)).mapN {
       (cache, locks) =>
-        new HttpKeyResolutionService[F](
+        HttpKeyResolutionService[F](
           LoggerFactory[F].getLoggerFromName(LoggerName),
           client,
           maxBodyBytes,
@@ -224,7 +224,7 @@ object HttpKeyResolutionService {
   /** [[make]] with an Ember client (see [[identitychaining.http.client.emberClient]]), closed when the resource is
     * released.
     */
-  def ember[F[_]: Async: Network: LoggerFactory]: Resource[F, KeyResolutionService[F]] =
+  def ember[F[_]: {Async, Network, LoggerFactory}]: Resource[F, KeyResolutionService[F]] =
     emberClient[F]().evalMap(client => make[F](client))
 
   private[client] val LoggerName = "identitychaining.http.client.HttpKeyResolutionService"

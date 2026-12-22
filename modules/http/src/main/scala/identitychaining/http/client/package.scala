@@ -28,7 +28,7 @@ import identitychaining.core.domain.*
   * @param maxTotal
   *   the most connections open at once, to all hosts together
   */
-def emberClient[F[_]: Async: Network](
+def emberClient[F[_]: {Async, Network}](
     timeout: PositiveDuration = PositiveDuration(10, SECONDS),
     idleTimeInPool: NonNegativeDuration = NonNegativeDuration(30, SECONDS),
     maxTotal: Int = 64

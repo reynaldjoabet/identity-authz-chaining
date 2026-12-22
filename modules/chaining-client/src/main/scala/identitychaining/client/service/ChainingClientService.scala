@@ -28,10 +28,10 @@ final class ChainingClientService[F[_]: Async](config: ChainingClientConfig, cli
 
   private type Result[A] = EitherT[F, ChainingClientError, A]
 
-  private val clientAuth = new ClientAuthenticationParametersService[F](config.assertionLifetime)
+  private val clientAuth = ClientAuthenticationParametersService[F](config.assertionLifetime)
 
   /** How this client finds other ASes, with the same HTTP client and limits. */
-  val discovery: DiscoveryService[F] = new DiscoveryService[F](client, config.maxBodyBytes, config.timeout)
+  val discovery: DiscoveryService[F] = DiscoveryService[F](client, config.maxBodyBytes, config.timeout)
 
   /** An access token for `resource` in domain B, for the user of `subjectToken` (RFC 10092 section 2.1).
     *
@@ -147,6 +147,6 @@ object ChainingClientService {
   /** On an [[identitychaining.http.client.emberClient]] with the config's timeout, closed when the resource is
     * released.
     */
-  def ember[F[_]: Async: Network](config: ChainingClientConfig): Resource[F, ChainingClientService[F]] =
-    emberClient[F](timeout = config.timeout).map(client => new ChainingClientService[F](config, client))
+  def ember[F[_]: {Async, Network}](config: ChainingClientConfig): Resource[F, ChainingClientService[F]] =
+    emberClient[F](timeout = config.timeout).map(client => ChainingClientService[F](config, client))
 }

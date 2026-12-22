@@ -12,7 +12,7 @@ object ResourceUri extends RefinedSubtype[String, ResourceUriConstraint] {
 final class ResourceUriConstraint
 
 object ResourceUriConstraint {
-  given Constraint[String, ResourceUriConstraint] with {
+  given Constraint[String, ResourceUriConstraint] {
     override inline def test(inline value: String): Boolean = UriChecks.absoluteWithoutFragment(value)
     override inline def message: String                     = "Should be an absolute URI without a fragment"
   }

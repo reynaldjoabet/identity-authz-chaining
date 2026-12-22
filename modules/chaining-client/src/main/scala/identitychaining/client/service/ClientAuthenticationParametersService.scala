@@ -34,7 +34,8 @@ private[client] final class ClientAuthenticationParametersService[F[_]: Sync](as
       case ClientCredentials.PrivateKeyJwt(id, key) =>
         // RFC 7523 section 3 with RFC 10070: iss = sub = client id, the AS's issuer as the only aud.
         Clock[F].realTimeInstant.map { now =>
-          val claims = new JWTClaimsSet.Builder()
+          val claims = JWTClaimsSet
+            .Builder()
             .issuer(id)
             .subject(id)
             .audience(as.issuer)
@@ -42,7 +43,7 @@ private[client] final class ClientAuthenticationParametersService[F[_]: Sync](as
             .expirationTime(Date.from(now.plusMillis(assertionLifetime.toMillis)))
             .jwtID(UUID.randomUUID().toString)
             .build()
-          val assertion = JwtService.sign(key, new JOSEObjectType("client-authentication+jwt"), claims)
+          val assertion = JwtService.sign(key, JOSEObjectType("client-authentication+jwt"), claims)
           (
             List(
               "client_assertion_type" -> ClientAuthMethod.JwtClientAssertionType,

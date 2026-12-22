@@ -28,7 +28,7 @@ object AllowedAlgorithms extends RefinedSubtype[Set[JWSAlgorithm], AsymmetricAlg
 final class AsymmetricAlgorithmsConstraint
 
 object AsymmetricAlgorithmsConstraint {
-  given Constraint[Set[JWSAlgorithm], AsymmetricAlgorithmsConstraint] with {
+  given Constraint[Set[JWSAlgorithm], AsymmetricAlgorithmsConstraint] {
     override inline def test(inline value: Set[JWSAlgorithm]): Boolean =
       value.nonEmpty && value.subsetOf(AllowedAlgorithms.Asymmetric)
     override inline def message: String = "Should name at least one algorithm, and only RS, PS or ES ones"
