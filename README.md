@@ -49,9 +49,10 @@ Dependencies point inward: a role's module cannot reach any I/O library, and cod
 
 `modules/postgres` and `modules/redis` are not built yet: a README each says which adapters go there.
 
-The root package is `identitychaining`; the ZIO version is under `identitychaining.zio`. In both, a type has the same
-name and place: `identitychaining.jwtgrant.service.AccessTokenService[F]` is
-`identitychaining.zio.jwtgrant.service.AccessTokenService` on ZIO. In build.sbt the rules have the plain names
+The root package is `identitychaining`. The cats and ZIO versions use the same packages and names:
+`identitychaining.jwtgrant.service.AccessTokenService[F]` in `modules/cats` is
+`identitychaining.jwtgrant.service.AccessTokenService` in `modules/zio`. So an application depends on one version, never
+on both. In build.sbt the rules have the plain names
 (`jwtGrant`), the versions a prefix (`catsJwtGrant`, `zioJwtGrant`; `zioCoreModule` and `zioHttpModule` for the two
 names the libraries already have).
 
@@ -64,7 +65,7 @@ modules/jwt-grant/src/main/scala/identitychaining/jwtgrant/                 the 
 ├── service/      JwtAuthorizationGrantRules, AccessTokenRules, ...     decisions, as plain functions
 └── persistence/  TrustedDomainsByIssuer                                the checked index of a list
 
-modules/zio/jwt-grant/src/main/scala/identitychaining/zio/jwtgrant/         the same tree in modules/cats
+modules/zio/jwt-grant/src/main/scala/identitychaining/jwtgrant/             the same tree in modules/cats
 ├── service/      AccessTokenService, ...                               runs the rules, in order
 │                 TrustedDomainRepository                               what they need from outside
 └── persistence/  InMemoryTrustedDomainRepository                       adapter, no library
@@ -78,7 +79,7 @@ in [docs/adr](docs/adr/README.md).
 Scala 3, nimbus-jose-jwt, jsoniter-scala and iron, with cats-effect and http4s (Ember) or ZIO and zio-http. Each file
 holds one type and its companion; a refined type's iron constraint sits in the same file.
 
-The names below are those of the cats version; the ZIO version has the same ones under `identitychaining.zio`, except
+The names below are those of the cats version; the ZIO version has the same ones, except
 where the table gives another. The ZIO services also have a `layer`, and fail with typed errors (`IO[OAuthError, A]`).
 
 | Part | Where | What it does |
@@ -96,7 +97,7 @@ where the table gives another. The ZIO services also have a `layer`, and fail wi
 | Routes | `http.server.AuthorizationServerRoutes` | Token endpoint (dispatch by `grant_type`), metadata and JWK Set, at the URLs the metadata advertises |
 | Client | `client.service.ChainingClientService`, `client.config.ChainingClientConfig` | Configured once with domain A's AS, its credentials and the credentials for each domain B; `chain` finds B's AS (static mapping, then RFC 9728), exchanges the token at A and presents the JWT authorization grant at B. `exchange` and `requestAccessToken` are the single steps |
 | Discovery | `client.service.DiscoveryService` | RFC 9728 protected resource metadata and RFC 8414 AS metadata, giving a `RemoteAuthorizationServer` |
-| Outgoing HTTP | `core.service.OutgoingHttpService`, `http.client.Http4sOutgoingHttpService` | The client sends its requests through the port ([ADR 15](docs/adr/0015-chaining-client-behind-a-port.md)), e.g. `Http4sOutgoingHttpService.ember(config.timeout).map(ChainingClientService(config, _))`. Every call has a size limit and a timeout. `http.client.emberClient` is the http4s Ember client behind it and `HttpKeyResolutionService.ember`: per-request timeout, connection pool, no redirects. Both adapters also take any http4s `Client`. On ZIO: `ZioHttpOutgoingHttpService.live`, and `http.client.verifyingClient` behind it. **Do not pass zio-http's `Client.default`: it accepts any TLS certificate** |
+| Outgoing HTTP | `core.service.CommonHttpClient`, `http.client.Http4sCommonHttpClient` | The client sends its requests through the port ([ADR 15](docs/adr/0015-chaining-client-behind-a-port.md)), e.g. `Http4sCommonHttpClient.ember(config.timeout).map(ChainingClientService(config, _))`. Every call has a size limit and a timeout. `http.client.emberClient` is the http4s Ember client behind it and `HttpKeyResolutionService.ember`: per-request timeout, connection pool, no redirects. Both adapters also take any http4s `Client`. On ZIO: `ZioHttpCommonHttpClient.live`, and `http.client.verifyingClient` behind it. **Do not pass zio-http's `Client.default`: it accepts any TLS certificate** |
 | App | `authorizationserver.wiring.Application`, `authorizationserver.config.ServerSettings`, `authorizationserver.wiring.ServerLauncher` (ZIO: `HttpServer`), `authorizationserver.config.Registrations` | Configuration from the environment and a registrations file, checked before listening; the grants follow from the registered domains; health routes; graceful shutdown |
 
 ### Choices on what the RFC leaves open

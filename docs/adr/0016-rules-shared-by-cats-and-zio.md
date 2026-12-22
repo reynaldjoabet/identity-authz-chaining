@@ -17,7 +17,7 @@ Three ways were considered:
 - `modules/<role>` holds the rules: domain, settings and plain functions that return `Either`. No effect library, not even cats. Decisions are in `*Rules`, signing in `*Signer`, checked indexes of a list in `ClientsById`, `TargetDomainsByName` and `TrustedDomainsByIssuer`.
 - `modules/cats/<role>` and `modules/zio/<role>` hold what performs effects: the ports, the services that call the rules in order, the in-memory adapters, the HTTP adapters and the app. Neither depends on the other.
 - Each version keeps one module per role, so ADR 12's boundaries still hold in both and are still checked by the compiler.
-- The ZIO version is idiomatic ZIO: typed errors, layers, `zio.Config`, `ZIO.log`. Its packages are `identitychaining.zio.*`; the cats packages did not change.
+- The ZIO version is idiomatic ZIO: typed errors, layers, `zio.Config`, `ZIO.log`. Its packages and type names are those of the cats version; the module says which one it is.
 - Both servers read the same environment variables and registrations file.
 - `TokenExchangeRequest.target` becomes an enum of our own, `ExchangeTarget` (`ByResource`, `ByAudience`, `ByBoth`), instead of a cats `Ior`: it keeps what ADR 7 wanted, that a request without a target cannot be built, without cats in the rules.
 - The outgoing zio-http client is our `verifyingClient`. zio-http's `Client.default` accepts any TLS certificate, and whoever can replace a fetched JWK Set can sign grants.
@@ -26,6 +26,7 @@ Three ways were considered:
 
 - A security check is changed in one place, for both versions.
 - The order of the steps exists twice. The same test cases run against both versions, so a difference shows up as a failing test. A new case goes in both suites.
+- An application depends on one version, never on both: the same class names would clash on its classpath.
 - 22 modules instead of 8, and a longer build.
 - A caller of the cats version that passed an `Ior` passes an `ExchangeTarget`.
 - `authorizationServer` in sbt is now the shared registrations format. The runnable servers are `catsAuthorizationServer` and `zioAuthorizationServer`.
