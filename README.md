@@ -43,11 +43,12 @@ Dependencies point inward: a role's module cannot reach any I/O library, and cod
 | `token-exchange` | `token-exchange` | `token-exchange` | The domain A role: the token exchange that issues the JWT authorization grant (section 2.3) |
 | `jwt-grant` | `jwt-grant` | `jwt-grant` | The domain B role: the access token request with the grant (section 2.4) |
 | `chaining-client` | `chaining-client` | `chaining-client` | The client in domain A that chains to domain B (section 2.1) |
+| `postgres` | `postgres` | `postgres` | The repositories on PostgreSQL. Shared: the tables, and the checks that turn a row into a domain value. Per version: the queries, with doobie and skunk, or with Magnum and Quill. The app doesn't use them yet ([README](modules/postgres/README.md)) |
 | | `http` | `http` | HTTP adapters: outgoing calls and key fetching (`http.client`), the token endpoint, metadata, JWK Set and health routes (`http.server`) |
 | `authorization-server` | `authorization-server` | `authorization-server` | The runnable AS: configuration, wiring, the HTTP server, `Main`. It serves the token exchange, the JWT grant or both, as its registrations say ([ADR 13](docs/adr/0013-one-authorization-server-app.md)). The shared part is the format of the registrations file |
 | | `it/cats` | `it/zio` | End-to-end tests: the client chaining through both roles over an in-memory network |
 
-`modules/postgres` and `modules/redis` are not built yet: a README each says which adapters go there.
+`modules/redis` has no code yet: its README says which adapter goes there.
 
 The root package is `identitychaining`. The cats and ZIO versions use the same packages and names:
 `identitychaining.jwtgrant.service.AccessTokenService[F]` in `modules/cats` is
@@ -121,7 +122,8 @@ where the table gives another. The ZIO services also have a `layer`, and fail wi
 - A shared replay store for several instances: implement `ReplayProtectionService` on e.g. Redis (see
   [modules/redis](modules/redis/README.md)). Until then each AS runs as one instance
   ([ADR 9](docs/adr/0009-in-memory-adapters-single-instance.md)).
-- Database-backed registrations (see [modules/postgres](modules/postgres/README.md)).
+- Database-backed registrations in the app: the repositories exist ([modules/postgres](modules/postgres/README.md)), but
+  the app still reads its registrations from the file.
 
 ## Build and test
 

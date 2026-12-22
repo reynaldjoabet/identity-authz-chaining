@@ -10,7 +10,7 @@ Production needs shared storage for registrations and for replay protection, but
 
 - Repositories and the replay store are in memory. Each app runs as **one instance**.
 - Before running more than one instance, the replay store must be shared (Redis, see `modules/redis/README.md`), or a grant could be used once on each instance.
-- Registrations move to Postgres when they must change without a restart (see `modules/postgres/README.md`).
+- Registrations move to Postgres when they must change without a restart (the repositories exist, see `modules/postgres/README.md`; the app does not use them yet).
 
 ## Consequences
 

@@ -17,7 +17,8 @@ Modules are named for what they hold: the business code by role, the adapters by
 | `http` | `http.client`: outgoing calls, the Ember client, `HttpKeyResolutionService`; `http.server`: token endpoint, metadata, JWK Set and health routes | http4s client, Ember client, dsl. **No server engine** |
 | `chaining-client` | the client that chains | `http` |
 | `authorization-server` | the app: configuration (environment variables and the registrations file format: `RegisteredClientSettings`, `TargetDomainSettings`, `TrustedDomainSettings`, `KeySourceSettings`), wiring, the Ember server, `Main` (ADR 13) | Ember server, ciris, Logback |
-| later: `postgres`, `redis` | the database repositories; the shared replay store | skunk or doobie; redis4cats |
+| `postgres` | the database repositories | doobie and skunk (cats), Magnum and Quill (ZIO) |
+| later: `redis` | the shared replay store | redis4cats |
 
 What may enter `core`: pure code (no I/O library) that at least two other modules need. Code one module needs stays in that module, even if it looks general.
 

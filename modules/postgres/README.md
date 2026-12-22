@@ -1,37 +1,35 @@
-# postgres (not built yet)
+# postgres
 
-The future adapter module for PostgreSQL. It is not in `build.sbt` until its first adapter is written; this file says
-what goes in it. It has the ports of one effect library, so it becomes `modules/cats/postgres`, `modules/zio/postgres`
-or both ([ADR 16](../../docs/adr/0016-rules-shared-by-cats-and-zio.md)); the names below are those of the cats version.
+The repositories on PostgreSQL. Each of the three ports has one adapter per database library, so that the libraries can
+be compared on the same code. The app doesn't use any of them yet: registrations come from the registrations file,
+through the `InMemory*Repository` adapters.
 
-| Adapter | Port | Table |
-|---|---|---|
-| `PostgresClientRepository` | `clientauth.service.ClientRepository` | `registered_client` |
-| `PostgresTargetDomainRepository` | `tokenexchange.service.TargetDomainRepository` | `target_domain`, `target_domain_resource`, `target_domain_audience` |
-| `PostgresTrustedDomainRepository` | `jwtgrant.service.TrustedDomainRepository` | `trusted_domain` |
+| Port | cats, in `modules/cats/postgres` | ZIO, in `modules/zio/postgres` | Tables |
+|---|---|---|---|
+| `clientauth.service.ClientRepository` | `DoobieClientRepository`, `SkunkClientRepository` | `MagnumClientRepository`, `QuillClientRepository` | `registered_client` |
+| `tokenexchange.service.TargetDomainRepository` | `DoobieTargetDomainRepository`, `SkunkTargetDomainRepository` | `MagnumTargetDomainRepository`, `QuillTargetDomainRepository` | `target_domain`, `target_domain_resource`, `target_domain_audience`, read through the view `named_target_domain` |
+| `jwtgrant.service.TrustedDomainRepository` | `DoobieTrustedDomainRepository`, `SkunkTrustedDomainRepository` | `MagnumTrustedDomainRepository`, `QuillTrustedDomainRepository` | `trusted_domain` |
 
-Until it exists, registrations come from the registrations file, through the `InMemory*Repository` adapters in each
-feature module's `persistence` package.
+This module holds what all of them share, with no effect library and no database library:
 
-## What goes in it
+- `src/main/resources/db/migration/V1__registrations.sql`: the tables. The checks that the `InMemory*Repository.apply`
+  methods make are constraints, so a bad write fails in the database. The file name is the one Flyway expects, but
+  nothing here runs it: the application's migrations do.
+- `RegisteredClientRow`, `TargetDomainRow`, `TrustedDomainRow`: a row as it is stored, in plain strings. `toDomain`
+  checks every column. A row that breaks a rule is an `UnreadableRow`, which fails the request and names the column.
 
-- `registered_client`: `client_id` (primary key), `secret_sha256` or `keys` (JSON), `allow_post`, `created_at`,
-  `disabled_at`. `find(id)` is one `SELECT` by primary key that skips disabled clients.
-- `target_domain`: `id` (primary key), `issuer`, `audience_token_endpoint`, `allowed_clients`, `scopes`,
-  `forward_claims`. Each `resource` and `audience` value in its own table with a UNIQUE constraint, so one value can
-  never name two domains. `forResource` and `forAudience` are one `SELECT` joining the value table.
-- `trusted_domain`: `id` (primary key), `issuer` (UNIQUE), `keys` (JSON: `jwks`, `jwks_uri` or `issuer_metadata`),
-  `jwt_type`, `scopes`, `resources`, `copy_claims`. `forIssuer` is one `SELECT` by the unique issuer.
-- The checks the `InMemory*Repository.apply` methods make become constraints, so a bad write fails in the database
-  rather than at the next restart.
-- The services call the ports on every token request: cache reads for a few seconds if the database is remote, short
-  enough that disabling an entry takes effect quickly.
-- Schema migrations (e.g. Flyway) in `src/main/resources/db/migration`.
-- Depends on that version's `client-authentication`, `token-exchange` and `jwt-grant`, and a database library (e.g.
-  skunk or doobie, or zio-jdbc);
-  only the app depends on it, and chooses it in `wiring.Application` with the connection settings from the
-  environment.
-- Test it against a real Postgres (Testcontainers), in `it/cats` or `it/zio`, with the tests every repository must
-  pass: extend `ClientRepositorySuite`, `TargetDomainRepositorySuite` and `TrustedDomainRepositorySuite` (`*Spec` on
-  ZIO) and have `repositoryOf` write the given entries to empty tables. They cover what a database can get wrong: ids
-  that differ only in case or a trailing space, an empty limit read back as no limit, and a field that is not stored.
+## Before using them
+
+- Choose one library per version and delete the other one's adapters and dependencies. Then choose the adapters in the
+  app's `wiring.Application`, with the connection settings from its configuration.
+- The services call the repositories on every token request. If the database is far away, cache reads for a few seconds:
+  short enough that disabling an entry takes effect quickly.
+- Magnum and Quill can't stop a running query when its fiber is interrupted, so a timeout in ZIO doesn't end the wait.
+  Set `statement_timeout` on the database user or the connection.
+- Connect as a user that may only read these tables.
+
+## Tests
+
+Every adapter passes the same tests as the in-memory one (`ClientRepositorySuite`, `TargetDomainRepositorySuite`,
+`TrustedDomainRepositorySuite`, and `*Spec` on ZIO), against a real PostgreSQL. The tests start it themselves
+(`TestDatabase`), without Docker, and give each test a database of its own.

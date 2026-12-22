@@ -15,7 +15,7 @@ Inside a feature module:
 - `service`: the business rules; `service.ports`: the traits services need from the outside (repositories).
 - adapters: `persistence` (repositories), `cache` (replay stores), `client` (outgoing HTTP), `http` (routes).
 
-A port's companion never builds an adapter. Only an app's `wiring.Application` chooses adapters. Folders for adapters that will be needed but do not exist yet (Postgres repositories, a Redis replay store) hold a README that says what goes there.
+A port's companion never builds an adapter. Only an app's `wiring.Application` chooses adapters. Folders for adapters that will be needed but do not exist yet (a Redis replay store) hold a README that says what goes there.
 
 ## Consequences
 

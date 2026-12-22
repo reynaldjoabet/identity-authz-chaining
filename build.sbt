@@ -47,6 +47,11 @@ lazy val jsonMacros = jsoniterMacros % "compile-internal"
 lazy val catsTests = Seq(munit % Test, munitCatsEffect % Test)
 lazy val zioTests  = Seq(zioTest % Test, zioTestSbt % Test)
 
+lazy val postgresTests = Seq(embeddedPostgres % Test, embeddedPostgresMacArm % Test, postgresql % Test)
+
+/** The tests start a PostgreSQL that stops with their JVM, so they get one of their own: sbt's keeps running. */
+lazy val postgresTestJvm = Seq(Test / fork := true)
+
 /** What both runnable servers have in common. `sbt <project>/Docker/publishLocal` builds the image (see
   * docker-compose.yml).
   */
@@ -106,6 +111,17 @@ lazy val authorizationServer = project
     libraryDependencies ++= Seq(jsonMacros, munit % Test)
   )
 
+/** What the repositories on PostgreSQL share, whatever the database library: the tables, and the checks that turn a row
+  * into a registration.
+  */
+lazy val postgres = project
+  .in(file("modules/postgres"))
+  .dependsOn(tokenExchange % withTests, jwtGrant % withTests)
+  .settings(
+    name := "identity-authz-chaining-postgres",
+    libraryDependencies ++= postgresTests
+  )
+
 // ---- cats-effect, http4s and log4cats ----
 
 lazy val catsCore = project
@@ -155,6 +171,16 @@ lazy val catsHttp = project
       log4catsCore,
       log4catsTesting % Test
     ) ++ catsTests
+  )
+
+/** The cats repositories on PostgreSQL, once with doobie and once with skunk. Only the app may depend on it. */
+lazy val catsPostgres = project
+  .in(file("modules/cats/postgres"))
+  .dependsOn(postgres % withTests, catsTokenExchange % withTests, catsJwtGrant % withTests)
+  .settings(postgresTestJvm)
+  .settings(
+    name := "identity-authz-chaining-cats-postgres",
+    libraryDependencies ++= Seq(doobieCore, doobiePostgres, skunk) ++ catsTests
   )
 
 /** Its caller passes the HTTP adapter from `catsHttp`. */
@@ -242,6 +268,16 @@ lazy val zioHttpModule = project
     libraryDependencies ++= Seq(zioHttp) ++ zioTests
   )
 
+/** The ZIO repositories on PostgreSQL, once with Magnum and once with Quill. Only the app may depend on it. */
+lazy val zioPostgres = project
+  .in(file("modules/zio/postgres"))
+  .dependsOn(postgres % withTests, zioTokenExchange % withTests, zioJwtGrant % withTests)
+  .settings(postgresTestJvm)
+  .settings(
+    name := "identity-authz-chaining-zio-postgres",
+    libraryDependencies ++= Seq(magnumZio, magnumPg, quillJdbcZio, postgresql) ++ zioTests
+  )
+
 /** Its caller passes the HTTP adapter from `zioHttpModule`. */
 lazy val zioChainingClient = project
   .in(file("modules/zio/chaining-client"))
@@ -286,13 +322,14 @@ lazy val zioIt = project
 
 lazy val root = project
   .in(file("."))
-  .aggregate(core, clientAuthentication, tokenExchange, jwtGrant, chainingClient, authorizationServer)
+  .aggregate(core, clientAuthentication, tokenExchange, jwtGrant, chainingClient, authorizationServer, postgres)
   .aggregate(
     catsCore,
     catsClientAuthentication,
     catsTokenExchange,
     catsJwtGrant,
     catsHttp,
+    catsPostgres,
     catsChainingClient,
     catsAuthorizationServer,
     catsIt
@@ -303,6 +340,7 @@ lazy val root = project
     zioTokenExchange,
     zioJwtGrant,
     zioHttpModule,
+    zioPostgres,
     zioChainingClient,
     zioAuthorizationServer,
     zioIt
