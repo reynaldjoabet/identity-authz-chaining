@@ -8,7 +8,13 @@ import org.http4s.HttpRoutes
 import org.http4s.server.Server
 import org.typelevel.log4cats.LoggerFactory
 
-import identitychaining.authorizationserver.config.{AppConfig, InvalidConfiguration, Registrations, ServerSettings}
+import identitychaining.authorizationserver.config.{
+  AppConfig,
+  DeploymentRules,
+  InvalidConfiguration,
+  Registrations,
+  ServerSettings
+}
 import identitychaining.clientauth.config.ClientAuthenticationConfig
 import identitychaining.clientauth.persistence.InMemoryClientRepository
 import identitychaining.clientauth.service.{ClientAuthenticationService, RegisteredClientAuthenticationService}
@@ -17,7 +23,7 @@ import identitychaining.core.domain.keys.KeySource
 import identitychaining.core.inmemory.InMemoryReplayProtectionService
 import identitychaining.core.service.{GrantTypeService, KeyResolutionService, MetadataService, ReplayProtectionService}
 import identitychaining.http.client.HttpKeyResolutionService
-import identitychaining.http.server.{AuthorizationServerRoutes, HealthRoutes, RequestIdMiddleware}
+import identitychaining.http.server.{AuthorizationServerRoutes, HealthRoutes, Readiness, RequestIdMiddleware}
 import identitychaining.jwtgrant.config.JwtAuthorizationGrantConfig
 import identitychaining.jwtgrant.domain.TrustedDomain
 import identitychaining.jwtgrant.persistence.InMemoryTrustedDomainRepository
@@ -48,21 +54,32 @@ import identitychaining.tokenexchange.service.{
   *   - JWT grant (if there are trusted domains): subjects namespaced by domain, the default domain limits on scopes and
   *     resources
   *   - every response has an `X-Request-Id`, which is also on the lines logged for the request
+  *   - told to stop, it answers `/health/ready` with 503 for `shutdownDrain` before it stops listening
   */
 object Application {
 
-  def server[F[_]: {Async, LiftIO, Network, LoggerFactory}](config: AppConfig): Resource[F, Server] =
+  def server[F[_]: {Async, LiftIO, Network, LoggerFactory}](config: AppConfig): Resource[F, Server] = {
+    val s      = config.server
+    val logger = LoggerFactory[F].getLoggerFromName("authorization-server")
     for {
+      _ <- Resource.eval(DeploymentRules.warnings(s.environment, s.outgoingAddresses).traverse_(logger.warn(_)))
       requestIds <- Resource.eval(RequestIdMiddleware.make[F])
       keys       <- {
         given LoggerFactory[F] = requestIds.loggerFactory
-        HttpKeyResolutionService.ember[F]
+        HttpKeyResolutionService.ember[F](s.outgoingAddresses)
       }
-      replay <- Resource.eval(InMemoryReplayProtectionService.make[F])
-      routes <- Resource.eval(Async[F].fromEither(routes[F](config, keys, replay).leftMap(InvalidConfiguration(_))))
-      app = requestIds((routes <+> HealthRoutes[F]).orNotFound)
-      server <- HttpServer.ember[F](config.server.host, config.server.port, app)
+      replay    <- Resource.eval(InMemoryReplayProtectionService.make[F])
+      routes    <- Resource.eval(Async[F].fromEither(routes[F](config, keys, replay).leftMap(InvalidConfiguration(_))))
+      readiness <- Resource.eval(Readiness.make[F])
+      app = requestIds((routes <+> HealthRoutes[F](readiness)).orNotFound)
+      server <- HttpServer.ember[F](s.host, s.port, app)
+      // Released first, so while the server still listens.
+      _ <- Resource.onFinalize(
+        logger.info(s"Stopping: not ready for new requests, listening for another ${s.shutdownDrain}") *>
+          readiness.drain(s.shutdownDrain)
+      )
     } yield server
+  }
 
   /** The token endpoint for the grants the registrations turn on, the metadata and the JWK Set, or why the
     * configuration cannot be used.
@@ -76,6 +93,7 @@ object Application {
     val r         = config.registrations
     val publicSet = JWKSet(s.signingKey.publicJwk)
     for {
+      _                <- DeploymentRules.check(s.environment, s.signingKey, r)
       clientRepository <- InMemoryClientRepository[F](r.clients)
       clients = RegisteredClientAuthenticationService[F](
         ClientAuthenticationConfig(s.issuer, s.tokenEndpoint),

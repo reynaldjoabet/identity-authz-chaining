@@ -1,6 +1,7 @@
 package identitychaining.http.client
 
 import cats.effect.{IO, Ref}
+import cats.syntax.all.*
 import munit.CatsEffectSuite
 import org.http4s.client.Client
 import org.http4s.dsl.io.*
@@ -10,6 +11,7 @@ import scala.concurrent.duration.*
 
 import identitychaining.core.domain.*
 import identitychaining.core.domain.oauth.BasicCredentials
+import identitychaining.core.http.OutgoingAddresses
 import identitychaining.http.server.BasicAuthorization
 import identitychaining.testkit.TestValues.*
 
@@ -78,8 +80,33 @@ class Http4sCommonHttpClientSuite extends CatsEffectSuite {
 
   test("over Ember, an unreachable host is a failure, not an exception") {
     Http4sCommonHttpClient
-      .ember[IO]()
+      .ember[IO](addresses = OutgoingAddresses.Unrestricted)
       .use(_.getJson(valid(HttpsUrl.either("https://127.0.0.1:1/")), limit, timeout))
       .map(r => assert(r.left.exists(_.contains("failed")), r))
+  }
+
+  test("over Ember, an address inside is refused before anything is sent, by name or by number") {
+    Ref.of[IO, Int](0).flatMap { calls =>
+      val server = Client.fromHttpApp(HttpApp[IO](_ => calls.update(_ + 1) *> Ok("{}")))
+      val client =
+        Http4sCommonHttpClient[IO](OutgoingAddressMiddleware(OutgoingAddresses.PrivateNetworksAllowed)(server))
+      for {
+        refused <- List("localhost", "127.0.0.1", "[::1]", "169.254.169.254")
+          .traverse(host => client.getJson(valid(HttpsUrl.either(s"https://$host/")), limit, timeout))
+        before  <- calls.get
+        allowed <- client.getJson(valid(HttpsUrl.either("https://10.0.0.1/")), limit, timeout)
+      } yield {
+        refused.foreach(r => assert(r.left.exists(_.contains("loopback, link-local or reserved")), r))
+        assertEquals(before, 0)
+        assert(allowed.isRight, allowed)
+      }
+    }
+  }
+
+  test("the Ember client has the check unless told otherwise") {
+    Http4sCommonHttpClient
+      .ember[IO]()
+      .use(_.getJson(valid(HttpsUrl.either("https://127.0.0.1:1/")), limit, timeout))
+      .map(r => assert(r.left.exists(_.contains("loopback, link-local or reserved")), r))
   }
 }

@@ -2,12 +2,15 @@
 
 Configuration for running the authorization server twice on one machine, as domain A and as domain B, with
 `docker compose up` or from sbt. It is for development only: **the private keys in `app.env` are in this repository, so they protect nothing.**
+The server refuses to start with these keys, or with this client secret, unless `ENVIRONMENT=development` is set, as it
+is in `app.env`. Never set it on a server others can reach. A key or secret added here must be added to
+`DeploymentRules` too; its test fails for a forgotten signing key.
 
 | File | Read by | Holds |
 |---|---|---|
-| `domain-a/app.env` | domain A's AS | `ISSUER`, `SIGNING_KEY` (key `dev-a-1`), `REGISTRATIONS_FILE`, `LOG_LEVEL` |
+| `domain-a/app.env` | domain A's AS | `ISSUER`, `SIGNING_KEY` (key `dev-a-1`), `REGISTRATIONS_FILE`, `LOG_LEVEL`, `ENVIRONMENT`, `SHUTDOWN_DRAIN_SECONDS` |
 | `domain-a/registrations.json` | domain A's AS | client `client-a`; domain B in `target_domains`, so it serves the token exchange |
-| `domain-b/app.env` | domain B's AS | `ISSUER`, `SIGNING_KEY` (key `dev-b-1`), `REGISTRATIONS_FILE`, `LOG_LEVEL` |
+| `domain-b/app.env` | domain B's AS | `ISSUER`, `SIGNING_KEY` (key `dev-b-1`), `REGISTRATIONS_FILE`, `LOG_LEVEL`, `ENVIRONMENT`, `SHUTDOWN_DRAIN_SECONDS` |
 | `domain-b/registrations.json` | domain B's AS | client `client-a`; domain A in `trusted_domains` with A's public key, so it serves the JWT grant |
 
 A domain whose users both go out and come in lists both `target_domains` and `trusted_domains`, and serves both

@@ -4,6 +4,7 @@ import java.nio.file.Files
 import zio.test.{Spec, ZIOSpecDefault, assertTrue}
 import zio.{ConfigProvider, UIO, ZIO}
 
+import identitychaining.core.http.OutgoingAddresses
 import identitychaining.testkit.TestValues.*
 
 object AppConfigSpec extends ZIOSpecDefault {
@@ -37,22 +38,31 @@ object AppConfigSpec extends ZIOSpecDefault {
         assertTrue(
           r.exists(s => s.host == "0.0.0.0" && s.port == 8080),
           r.exists(s => (s.tokenEndpoint: String) == s"$aIssuer/token" && (s.jwksUri: String) == s"$aIssuer/jwks"),
-          r.exists(_.signingKey.keyId == aKey.getKeyID)
+          r.exists(_.signingKey.keyId == aKey.getKeyID),
+          r.exists(_.environment == Environment.Production),
+          r.exists(_.outgoingAddresses == OutgoingAddresses.PublicOnly),
+          r.exists(_.shutdownDrain.toSeconds == 5)
         )
       }
     },
     test("every setting can be given") {
       val all = Map(
-        "HTTP_HOST"      -> "127.0.0.1",
-        "HTTP_PORT"      -> "0",
-        "TOKEN_ENDPOINT" -> (bTokenEndpoint: String),
-        "JWKS_URI"       -> (bJwksUri: String)
+        "HTTP_HOST"              -> "127.0.0.1",
+        "HTTP_PORT"              -> "0",
+        "TOKEN_ENDPOINT"         -> (bTokenEndpoint: String),
+        "JWKS_URI"               -> (bJwksUri: String),
+        "ENVIRONMENT"            -> "development",
+        "ALLOW_PRIVATE_NETWORKS" -> "true",
+        "SHUTDOWN_DRAIN_SECONDS" -> "12"
       )
       server(required ++ all).map { r =>
         assertTrue(
           r.exists(s => s.host == "127.0.0.1" && s.port == 0),
           r.exists(s => (s.tokenEndpoint: String) == (bTokenEndpoint: String)),
-          r.exists(s => (s.jwksUri: String) == (bJwksUri: String))
+          r.exists(s => (s.jwksUri: String) == (bJwksUri: String)),
+          r.exists(_.environment == Environment.Development),
+          r.exists(_.outgoingAddresses == OutgoingAddresses.PrivateNetworksAllowed),
+          r.exists(_.shutdownDrain.toSeconds == 12)
         )
       }
     },
@@ -67,6 +77,13 @@ object AppConfigSpec extends ZIOSpecDefault {
           !error.contains("\n")
         )
       }
+    },
+    test("a mistyped setting stops the server rather than falling back to its default") {
+      val mistyped =
+        Map("ENVIRONMENT" -> "prod", "ALLOW_PRIVATE_NETWORKS" -> "no", "SHUTDOWN_DRAIN_SECONDS" -> "5s")
+      load(required ++ mistyped, "{}").map(r =>
+        assertTrue(mistyped.keys.forall(name => r.left.exists(_.contains(s"$name: Should be "))))
+      )
     },
     test("a variable that is not set is named") {
       load(Map.empty, "{}").map(r =>

@@ -98,9 +98,9 @@ where the table gives another. The ZIO services also have a `layer`, and fail wi
 | Routes | `http.server.AuthorizationServerRoutes` | Token endpoint (dispatch by `grant_type`), metadata and JWK Set, at the URLs the metadata advertises |
 | Client | `client.service.ChainingClientService`, `client.config.ChainingClientConfig` | Configured once with domain A's AS, its credentials and the credentials for each domain B; `chain` finds B's AS (static mapping, then RFC 9728), exchanges the token at A and presents the JWT authorization grant at B. `exchange` and `requestAccessToken` are the single steps |
 | Discovery | `client.service.DiscoveryService` | RFC 9728 protected resource metadata and RFC 8414 AS metadata, giving a `RemoteAuthorizationServer` |
-| Outgoing HTTP | `core.service.CommonHttpClient`, `http.client.Http4sCommonHttpClient` | The client sends its requests through the port ([ADR 15](docs/adr/0015-chaining-client-behind-a-port.md)), e.g. `Http4sCommonHttpClient.ember(config.timeout).map(ChainingClientService(config, _))`. Every call has a size limit and a timeout. `http.client.emberClient` is the http4s Ember client behind it and `HttpKeyResolutionService.ember`: per-request timeout, connection pool, no redirects. Both adapters also take any http4s `Client`. On ZIO: `ZioHttpCommonHttpClient.live`, and `http.client.verifyingClient` behind it. **Do not pass zio-http's `Client.default`: it accepts any TLS certificate** |
+| Outgoing HTTP | `core.service.CommonHttpClient`, `http.client.Http4sCommonHttpClient` | The client sends its requests through the port ([ADR 15](docs/adr/0015-chaining-client-behind-a-port.md)), e.g. `Http4sCommonHttpClient.ember(config.timeout).map(ChainingClientService(config, _))`. Every call has a size limit and a timeout. `http.client.emberClient` is the http4s Ember client behind it and `HttpKeyResolutionService.ember`: per-request timeout, connection pool, no redirects. Hosts that resolve to loopback, link-local, metadata or (unless allowed) private addresses are not called (`core.http.OutgoingAddresses`, [ADR 17](docs/adr/0017-checked-for-production.md)); wrap a client of your own in `OutgoingAddressMiddleware`, or on ZIO give it `OutgoingAddressResolver`. Both adapters also take any http4s `Client`. On ZIO: `ZioHttpCommonHttpClient.live()`, and `http.client.verifyingClient` behind it. **Do not pass zio-http's `Client.default`: it accepts any TLS certificate** |
 | Request ids | `core.http.RequestId`, `http.server.RequestIdMiddleware` | An `X-Request-Id` on every response, 404 and 500 included, and on every line logged for the request (`requestId`). The caller's id is kept if it is 1 to 128 letters, digits, `.`, `_` or `-`. Refused and failed requests are logged with method, path and status, never the query, headers or body |
-| App | `authorizationserver.wiring.Application`, `authorizationserver.config.ServerSettings`, `authorizationserver.wiring.ServerLauncher` (ZIO: `HttpServer`), `authorizationserver.config.Registrations` | Configuration from the environment and a registrations file, checked before listening; the grants follow from the registered domains; health routes; graceful shutdown |
+| App | `authorizationserver.wiring.Application`, `authorizationserver.config.ServerSettings`, `authorizationserver.wiring.ServerLauncher` (ZIO: `HttpServer`), `authorizationserver.config.Registrations` | Configuration from the environment and a registrations file, checked before listening; the development keys are refused in production (`DeploymentRules`); the grants follow from the registered domains; health routes; graceful shutdown that first answers "not ready" |
 
 ### Choices on what the RFC leaves open
 
@@ -145,6 +145,11 @@ sbt --client scalafmtCheckAll
 The AS reads its settings from environment variables (`ServerSettings`) and its registrations from the JSON file named
 by `REGISTRATIONS_FILE` (`Registrations`). Listing `target_domains` turns on the token exchange, `trusted_domains` the
 JWT grant. A configuration error is logged in one line and the process exits with status 1.
+
+It runs as in production unless `ENVIRONMENT=development` is set: the keys and the client secret of `deploy/local` are
+then refused. If the other domains are on a private network, set `ALLOW_PRIVATE_NETWORKS=true`, or their keys are not
+fetched. On SIGTERM `/health/ready` answers 503 for `SHUTDOWN_DRAIN_SECONDS` (5) while the server goes on answering, then
+requests in flight get up to 20 seconds, so let the orchestrator wait longer than both together (Kubernetes waits 30).
 
 The cats and the ZIO server read the same settings and the same file, and answer alike; run either.
 

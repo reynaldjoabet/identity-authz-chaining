@@ -4,10 +4,16 @@ import cats.effect.IO
 import com.comcast.ip4s.*
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import com.nimbusds.jose.jwk.ECKey
+import java.net.URI
+import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.HexFormat
 import munit.CatsEffectSuite
+import org.typelevel.log4cats.LoggerFactory
+import org.typelevel.log4cats.slf4j.Slf4jFactory
+import scala.concurrent.duration.*
+import scala.util.Using
 import org.http4s.headers.Authorization
 import org.http4s.implicits.*
 import org.http4s.{BasicCredentials, HttpRoutes, Method, Request, Response, Status, UrlForm}
@@ -134,6 +140,47 @@ class ApplicationSuite extends CatsEffectSuite {
       assertEquals(claimsOf(access.value)._2.getIssuer, bIssuer: String)
       assertEquals(claimsOf(access.value)._2.getAudience.get(0), bApi: String)
       assertEquals(second.status, Status.BadRequest)
+    }
+  }
+
+  test("told to stop, the server says it is not ready but still answers until the drain is over") {
+    given LoggerFactory[IO] = Slf4jFactory.create[IO]
+    val config              = AppConfig(
+      ServerSettings(
+        ipv4"127.0.0.1",
+        port"0",
+        bIssuer,
+        bTokenEndpoint,
+        bJwksUri,
+        signingKey(bKey),
+        shutdownDrain = PositiveDuration(2, SECONDS)
+      ),
+      valid(read(file(trust = List(trusted()))))
+    )
+    // A connection kept open would hold up the stop for the time requests in flight get.
+    def get(port: Int, path: String): IO[Int] =
+      IO.blocking {
+        val request = HttpRequest.newBuilder(URI.create(s"http://127.0.0.1:$port$path")).build()
+        Using.resource(HttpClient.newHttpClient())(_.send(request, HttpResponse.BodyHandlers.discarding()).statusCode)
+      }
+    Application.server[IO](config).allocated.flatMap { (server, stop) =>
+      val port                    = server.address.getPort
+      def untilNotReady: IO[Unit] = get(port, "/health/ready").flatMap {
+        case 503 => IO.unit
+        case _   => IO.sleep(20.millis) *> untilNotReady
+      }
+      for {
+        before  <- get(port, "/health/ready")
+        stopped <- stop.timed.start
+        _       <- untilNotReady.timeout(1500.millis)
+        live    <- get(port, "/health/live")
+        took    <- stopped.joinWithNever.map(_._1)
+        after   <- get(port, "/health/live").attempt
+      } yield {
+        assertEquals((before, live), (200, 200))
+        assert(took >= 2.seconds && took < 10.seconds, took)
+        assert(after.isLeft, after)
+      }
     }
   }
 }

@@ -4,17 +4,21 @@ import zio.Config
 
 import identitychaining.core.domain.*
 import identitychaining.core.domain.jwt.SigningKey
+import identitychaining.core.http.OutgoingAddresses
 
 /** What the authorization server needs to start, read from the same environment variables as the cats app.
   *
-  * | Variable         | Default             | Meaning                                                    |
-  * |:-----------------|:--------------------|:-----------------------------------------------------------|
-  * | `HTTP_HOST`      | `0.0.0.0`           | address to listen on                                       |
-  * | `HTTP_PORT`      | `8080`              | port to listen on                                          |
-  * | `ISSUER`         | required            | this AS's issuer identifier, an https URL                  |
-  * | `TOKEN_ENDPOINT` | `ISSUER` + `/token` | the token endpoint's public URL                            |
-  * | `JWKS_URI`       | `ISSUER` + `/jwks`  | the public URL of this AS's JWK Set                        |
-  * | `SIGNING_KEY`    | required            | this AS's private key, a JWK as JSON with a `kid` (secret) |
+  * | Variable                 | Default             | Meaning                                                    |
+  * |:-------------------------|:--------------------|:-----------------------------------------------------------|
+  * | `HTTP_HOST`              | `0.0.0.0`           | address to listen on                                       |
+  * | `HTTP_PORT`              | `8080`              | port to listen on                                          |
+  * | `ISSUER`                 | required            | this AS's issuer identifier, an https URL                  |
+  * | `TOKEN_ENDPOINT`         | `ISSUER` + `/token` | the token endpoint's public URL                            |
+  * | `JWKS_URI`               | `ISSUER` + `/jwks`  | the public URL of this AS's JWK Set                        |
+  * | `SIGNING_KEY`            | required            | this AS's private key, a JWK as JSON with a `kid` (secret) |
+  * | `ENVIRONMENT`            | `production`        | `development` accepts the public keys of `deploy/local`    |
+  * | `ALLOW_PRIVATE_NETWORKS` | `false`             | whether keys may be fetched from private networks          |
+  * | `SHUTDOWN_DRAIN_SECONDS` | `5`                 | how long to answer after SIGTERM, with "ready" at 503      |
   *
   * The URLs are the public ones, behind TLS; the server itself listens on plain HTTP (see
   * [[identitychaining.authorizationserver.wiring.HttpServer]]).
@@ -25,7 +29,10 @@ final case class ServerSettings(
     issuer: IssuerId,
     tokenEndpoint: HttpsUrl,
     jwksUri: HttpsUrl,
-    signingKey: SigningKey
+    signingKey: SigningKey,
+    environment: Environment = Environment.Production,
+    outgoingAddresses: OutgoingAddresses = OutgoingAddresses.PublicOnly,
+    shutdownDrain: PositiveDuration = ShutdownDrainSetting.Default
 )
 
 object ServerSettings {
@@ -38,13 +45,16 @@ object ServerSettings {
         checked("ISSUER")(IssuerId.either) ++
         checked("TOKEN_ENDPOINT")(HttpsUrl.either).optional ++
         checked("JWKS_URI")(HttpsUrl.either).optional ++
-        checked("SIGNING_KEY")(SigningKeySetting.parse)
-    ).mapOrFail { case (host, port, issuer, tokenEndpoint, jwksUri, key) =>
+        checked("SIGNING_KEY")(SigningKeySetting.parse) ++
+        checked("ENVIRONMENT")(Environment.parse).withDefault(Environment.Production) ++
+        checked("ALLOW_PRIVATE_NETWORKS")(OutgoingAddressesSetting.parse).withDefault(OutgoingAddresses.PublicOnly) ++
+        checked("SHUTDOWN_DRAIN_SECONDS")(ShutdownDrainSetting.parse).withDefault(ShutdownDrainSetting.Default)
+    ).mapOrFail { case (host, port, issuer, tokenEndpoint, jwksUri, key, environment, addresses, drain) =>
       val base = issuer.stripSuffix("/")
       for {
         token <- tokenEndpoint.fold(HttpsUrl.either(s"$base/token"))(Right(_)).left.map(invalid("TOKEN_ENDPOINT", _))
         jwks  <- jwksUri.fold(HttpsUrl.either(s"$base/jwks"))(Right(_)).left.map(invalid("JWKS_URI", _))
-      } yield ServerSettings(host, port, issuer, token, jwks, key)
+      } yield ServerSettings(host, port, issuer, token, jwks, key, environment, addresses, drain)
     }
 
   private def port(s: String): Either[String, Int] =

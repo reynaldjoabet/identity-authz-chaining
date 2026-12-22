@@ -6,7 +6,9 @@ import munit.FunSuite
 
 import identitychaining.authorizationserver.config.ConfigDecoders.given
 
+import identitychaining.core.domain.PositiveDuration
 import identitychaining.core.domain.jwt.SigningKey
+import identitychaining.core.http.OutgoingAddresses
 import identitychaining.testkit.TestValues.*
 
 class ConfigDecodersSuite extends FunSuite {
@@ -28,5 +30,13 @@ class ConfigDecodersSuite extends FunSuite {
   test("a port outside 0..65535 is refused") {
     assertEquals(decode[Port]("8080").map(_.value), Right(8080))
     assert(decode[Port]("70000").isLeft)
+  }
+
+  test("the settings of a deployment are read, and a mistyped one is refused by name") {
+    assertEquals(decode[Environment]("development"), Right(Environment.Development))
+    assertEquals(decode[OutgoingAddresses]("true"), Right(OutgoingAddresses.PrivateNetworksAllowed))
+    assertEquals(decode[PositiveDuration]("12").map(_.toSeconds), Right(12L))
+    List(decode[Environment]("prod"), decode[OutgoingAddresses]("no"), decode[PositiveDuration]("5s"))
+      .foreach(r => assert(r.left.exists(_.contains("SETTING")), r))
   }
 }

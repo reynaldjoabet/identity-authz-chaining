@@ -4,7 +4,13 @@ import com.nimbusds.jose.jwk.JWKSet
 import zio.http.Routes
 import zio.ZIO
 
-import identitychaining.authorizationserver.config.{AppConfig, InvalidConfiguration, Registrations, ServerSettings}
+import identitychaining.authorizationserver.config.{
+  AppConfig,
+  DeploymentRules,
+  InvalidConfiguration,
+  Registrations,
+  ServerSettings
+}
 import identitychaining.clientauth.config.ClientAuthenticationConfig
 import identitychaining.clientauth.persistence.InMemoryClientRepository
 import identitychaining.clientauth.service.{ClientAuthenticationService, RegisteredClientAuthenticationService}
@@ -13,7 +19,7 @@ import identitychaining.core.domain.keys.KeySource
 import identitychaining.core.inmemory.InMemoryReplayProtectionService
 import identitychaining.core.service.{GrantTypeService, KeyResolutionService, MetadataService, ReplayProtectionService}
 import identitychaining.http.client.{HttpKeyResolutionService, ZioHttpCommonHttpClient}
-import identitychaining.http.server.{AuthorizationServerRoutes, HealthRoutes, RequestIdMiddleware}
+import identitychaining.http.server.{AuthorizationServerRoutes, HealthRoutes, Readiness, RequestIdMiddleware}
 import identitychaining.jwtgrant.config.JwtAuthorizationGrantConfig
 import identitychaining.jwtgrant.domain.TrustedDomain
 import identitychaining.jwtgrant.persistence.InMemoryTrustedDomainRepository
@@ -45,6 +51,7 @@ import identitychaining.tokenexchange.service.{
   *   - JWT grant (if there are trusted domains): subjects namespaced by domain, the default domain limits on scopes and
   *     resources
   *   - every response has an `X-Request-Id`, which is also on the lines logged for the request
+  *   - told to stop, it answers `/health/ready` with 503 for `shutdownDrain` before it stops listening
   *
   * It uses constructors rather than layers, because which services exist depends on the registrations.
   */
@@ -52,20 +59,26 @@ object Application {
 
   /** Serves until interrupted. Fails with `InvalidConfiguration` before it listens if the configuration cannot be used.
     */
-  def server(config: AppConfig): ZIO[Any, Throwable, Nothing] =
+  def server(config: AppConfig): ZIO[Any, Throwable, Nothing] = {
+    val s = config.server
     (for {
-      keys   <- ZIO.service[KeyResolutionService]
-      replay <- ZIO.service[ReplayProtectionService]
-      routes <- ZIO.fromEither(routes(config, keys, replay)).mapError(InvalidConfiguration(_))
-      s = config.server
-      never <- HttpServer.serve(s.host, s.port, (routes ++ HealthRoutes.routes) @@ RequestIdMiddleware) { port =>
+      _         <- ZIO.foreachDiscard(DeploymentRules.warnings(s.environment, s.outgoingAddresses))(ZIO.logWarning(_))
+      keys      <- ZIO.service[KeyResolutionService]
+      replay    <- ZIO.service[ReplayProtectionService]
+      routes    <- ZIO.fromEither(routes(config, keys, replay)).mapError(InvalidConfiguration(_))
+      readiness <- Readiness.make
+      drain = ZIO.logInfo(s"Stopping: not ready for new requests, listening for another ${s.shutdownDrain}") *>
+        readiness.drain(s.shutdownDrain)
+      app = (routes ++ HealthRoutes.routes(readiness)) @@ RequestIdMiddleware
+      never <- HttpServer.serve(s.host, s.port, app, beforeStop = drain) { port =>
         ZIO.logInfo(s"authorization-server listening on ${s.host}:$port")
       }
     } yield never).provide(
-      ZioHttpCommonHttpClient.live,
+      ZioHttpCommonHttpClient.live(s.outgoingAddresses),
       HttpKeyResolutionService.layer(),
       InMemoryReplayProtectionService.layer
     )
+  }
 
   /** The token endpoint for the grants the registrations turn on, the metadata and the JWK Set, or why the
     * configuration cannot be used.
@@ -79,6 +92,7 @@ object Application {
     val r         = config.registrations
     val publicSet = JWKSet(s.signingKey.publicJwk)
     for {
+      _          <- DeploymentRules.check(s.environment, s.signingKey, r)
       repository <- InMemoryClientRepository(r.clients)
       clients = RegisteredClientAuthenticationService(
         ClientAuthenticationConfig(s.issuer, s.tokenEndpoint),

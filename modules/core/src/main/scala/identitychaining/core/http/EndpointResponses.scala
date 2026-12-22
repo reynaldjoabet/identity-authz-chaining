@@ -16,7 +16,11 @@ private[identitychaining] object EndpointResponses {
   /** The body of the health routes, with no detail an outsider could use. */
   val HealthUp: String = """{"status":"UP"}"""
 
-  val HealthPaths: List[String] = List("/health/live", "/health/ready")
+  /** The body of the readiness route while the server is about to stop, sent with status 503. */
+  val HealthDraining: String = """{"status":"DRAINING"}"""
+
+  val LivePath: String  = "/health/live"
+  val ReadyPath: String = "/health/ready"
 
   /** RFC 9110 section 10.2.3: whole seconds, rounded up so the client never comes back early. */
   def retryAfterSeconds(d: FiniteDuration): Long = math.max(1L, (d.toMillis + 999) / 1000)

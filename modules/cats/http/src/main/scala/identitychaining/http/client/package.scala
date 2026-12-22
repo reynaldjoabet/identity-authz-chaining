@@ -10,6 +10,7 @@ import org.http4s.{MediaType, Method, Request, Response, Uri, UrlForm}
 import scala.concurrent.duration.*
 
 import identitychaining.core.domain.*
+import identitychaining.core.http.OutgoingAddresses
 
 // Outgoing HTTP. Every call the library makes to another party goes through the two methods below: postForm for
 // token requests, getJson for metadata and JWK Sets. Other modules call them through Http4sCommonHttpClient.
@@ -27,11 +28,14 @@ import identitychaining.core.domain.*
   *   how long an unused connection is kept for the next request
   * @param maxTotal
   *   the most connections open at once, to all hosts together
+  * @param addresses
+  *   which addresses it may connect to (see [[OutgoingAddressMiddleware]])
   */
 def emberClient[F[_]: {Async, Network}](
     timeout: PositiveDuration = PositiveDuration(10, SECONDS),
     idleTimeInPool: PositiveDuration = PositiveDuration(30, SECONDS),
-    maxTotal: Int = 64
+    maxTotal: Int = 64,
+    addresses: OutgoingAddresses = OutgoingAddresses.PublicOnly
 ): Resource[F, Client[F]] =
   EmberClientBuilder
     .default[F]
@@ -39,6 +43,7 @@ def emberClient[F[_]: {Async, Network}](
     .withIdleConnectionTime(idleTimeInPool)
     .withMaxTotal(maxTotal)
     .build
+    .map(OutgoingAddressMiddleware(addresses))
 
 /** Calls to other parties. Each reads the whole body under a size limit and a timeout, asks for JSON, and returns every
   * failure, the limits included, as a message rather than an exception.

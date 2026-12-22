@@ -6,6 +6,7 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.HexFormat
 import java.security.MessageDigest
+import scala.concurrent.duration.SECONDS
 import zio.http.{Body, Client, Headers, Request, Response, Routes, URL}
 import zio.stream.ZStream
 import zio.test.{Spec, TestAspect, ZIOSpecDefault, assertTrue}
@@ -20,7 +21,7 @@ import identitychaining.core.domain.tokenexchange.TokenExchangeResponse
 import identitychaining.core.http.BasicToken
 import identitychaining.core.inmemory.{InMemoryReplayProtectionService, StaticKeyResolutionService}
 import identitychaining.core.json.readJson
-import identitychaining.http.server.{HealthRoutes, RequestIdMiddleware}
+import identitychaining.http.server.{HealthRoutes, Readiness, RequestIdMiddleware}
 import identitychaining.testkit.{DomainA, DomainB}
 import identitychaining.testkit.TestValues.*
 
@@ -129,10 +130,13 @@ object ApplicationSpec extends ZIOSpecDefault {
     test("serves the routes on the port it reports, and refuses a body that is too large") {
       ZIO.scoped {
         for {
-          routes <- wire(file(trust = List(trusted)), asDomainA = false).map(valid)
-          bound  <- Promise.make[Nothing, Int]
-          _      <- HttpServer
-            .serve("127.0.0.1", 0, (routes ++ HealthRoutes.routes) @@ RequestIdMiddleware)(bound.succeed(_).unit)
+          routes    <- wire(file(trust = List(trusted)), asDomainA = false).map(valid)
+          bound     <- Promise.make[Nothing, Int]
+          readiness <- Readiness.make
+          _         <- HttpServer
+            .serve("127.0.0.1", 0, (routes ++ HealthRoutes.routes(readiness)) @@ RequestIdMiddleware)(
+              bound.succeed(_).unit
+            )
             .forkScoped
           port <- bound.await
           at = (request: Request) =>
@@ -158,6 +162,36 @@ object ApplicationSpec extends ZIOSpecDefault {
           granted.status.code == 200,
           tooLarge.status.code == 413
         )
+      }
+    }.provide(Client.default),
+    test("told to stop, it says it is not ready but still answers until the drain is over") {
+      ZIO.scoped {
+        for {
+          bound     <- Promise.make[Nothing, Int]
+          draining  <- Promise.make[Nothing, Unit]
+          stop      <- Promise.make[Nothing, Unit]
+          readiness <- Readiness.make
+          server    <- HttpServer
+            .serve(
+              "127.0.0.1",
+              0,
+              HealthRoutes.routes(readiness),
+              beforeStop = readiness.drain(PositiveDuration(0, SECONDS)) *> draining.succeed(()) *> stop.await
+            )(bound.succeed(_).unit)
+            .fork
+          port <- bound.await
+          http <- ZIO.service[Client]
+          get = (path: String) =>
+            http(Request.get(URL.decode(s"http://127.0.0.1:$port$path").toOption.get)).map(_.status.code)
+          before  <- get("/health/ready")
+          stopped <- server.interrupt.fork
+          _       <- draining.await
+          ready   <- get("/health/ready")
+          live    <- get("/health/live")
+          _       <- stop.succeed(())
+          _       <- stopped.join
+          after   <- get("/health/live").either
+        } yield assertTrue(before == 200, ready == 503, live == 200, after.isLeft)
       }
     }.provide(Client.default)
   )

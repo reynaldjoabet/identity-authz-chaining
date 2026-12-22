@@ -7,7 +7,7 @@ import zio.{Duration, IO, Layer, URLayer, ZIO, ZLayer}
 
 import identitychaining.core.domain.*
 import identitychaining.core.domain.oauth.BasicCredentials
-import identitychaining.core.http.BasicToken
+import identitychaining.core.http.{BasicToken, OutgoingAddresses}
 import identitychaining.core.service.CommonHttpClient
 
 /** The [[identitychaining.core.service.CommonHttpClient]] adapter on a zio-http client. Redirects are followed only if
@@ -79,6 +79,12 @@ object ZioHttpCommonHttpClient {
   /** On the client that is provided. */
   val layer: URLayer[Client, CommonHttpClient] = ZLayer.derive[ZioHttpCommonHttpClient]
 
-  /** On a [[verifyingClient]] of its own, closed when the layer is released. */
-  val live: Layer[Throwable, CommonHttpClient] = verifyingClient() >>> layer
+  /** On a [[verifyingClient]] of its own, closed when the layer is released.
+    *
+    * @param addresses
+    *   which addresses it may connect to. The other party's metadata chooses its `jwks_uri`, so this keeps it from
+    *   pointing a key fetch at this server's own network.
+    */
+  def live(addresses: OutgoingAddresses = OutgoingAddresses.PublicOnly): Layer[Throwable, CommonHttpClient] =
+    verifyingClient(addresses = addresses) >>> layer
 }

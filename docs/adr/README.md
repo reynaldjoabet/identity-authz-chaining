@@ -18,6 +18,7 @@
 | 14 | [Ports live in `service`, not in a folder of their own](0014-ports-next-to-services.md) | accepted |
 | 15 | [The chaining client reaches HTTP through a port](0015-chaining-client-behind-a-port.md) | accepted |
 | 16 | [The rules are written once, for a cats and a ZIO version](0016-rules-shared-by-cats-and-zio.md) | accepted |
+| 17 | [Safe by default in production: development keys, addresses, shutdown](0017-checked-for-production.md) | accepted |
 
 A new record takes the next number. To change a decision, add a record that supersedes the old one and mark the old
 one `superseded by N`.

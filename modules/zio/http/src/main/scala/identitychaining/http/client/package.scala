@@ -1,8 +1,10 @@
 package identitychaining.http.client
 
 import zio.http.netty.NettyConfig
-import zio.http.{Client, ClientSSLConfig, ConnectionPoolConfig, DnsResolver}
+import zio.http.{Client, ClientSSLConfig, ConnectionPoolConfig}
 import zio.{Layer, ZLayer, durationInt}
+
+import identitychaining.core.http.OutgoingAddresses
 
 /** The zio-http client the library uses when the caller gives none. To share one connection pool, build it once and
   * provide it to both `ZioHttpCommonHttpClient.layer` and the rest of the application.
@@ -22,15 +24,19 @@ import zio.{Layer, ZLayer, durationInt}
   *   which certificates are trusted: by default those of the JVM's default trust store. For domains with a private
   *   certificate authority, give its certificate, e.g. `ClientSSLConfig.FromCertFile`. Never `ClientSSLConfig.Default`,
   *   which trusts all.
+  * @param addresses
+  *   which addresses it may connect to (see [[OutgoingAddressResolver]])
   */
 def verifyingClient(
     maxConnectionsPerHost: Int = 64,
-    trust: ClientSSLConfig = ClientSSLConfig.FromSystemTrustStore
+    trust: ClientSSLConfig = ClientSSLConfig.FromSystemTrustStore,
+    addresses: OutgoingAddresses = OutgoingAddresses.PublicOnly
 ): Layer[Throwable, Client] = {
   // Not a minimum of 0: closing such a pool waits forever if a broken connection is returned to it meanwhile (ZPool).
   val config = Client.Config.default
     .ssl(trust)
     .copy(connectionPool = ConnectionPoolConfig.Dynamic(1, maxConnectionsPerHost, 30.seconds))
     .connectionTimeout(10.seconds)
-  (ZLayer.succeed(config) ++ ZLayer.succeed(NettyConfig.defaultWithFastShutdown) ++ DnsResolver.default) >>> Client.live
+  (ZLayer.succeed(config) ++ ZLayer.succeed(NettyConfig.defaultWithFastShutdown) ++
+    OutgoingAddressResolver.layer(addresses)) >>> Client.live
 }

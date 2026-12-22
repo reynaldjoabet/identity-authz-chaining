@@ -11,6 +11,7 @@ import scala.concurrent.duration.*
 
 import identitychaining.core.domain.*
 import identitychaining.core.domain.keys.{KeySource, RemoteKeyLocation}
+import identitychaining.core.http.OutgoingAddresses
 import identitychaining.core.keyfetch.{KeyCache, KeyDocuments, KeyFetchLog, KeyFetchSettings}
 import identitychaining.core.service.{KeyResolutionService, WellKnownService}
 
@@ -132,9 +133,15 @@ object HttpKeyResolutionService {
 
   /** [[make]] with an Ember client (see [[identitychaining.http.client.emberClient]]), closed when the resource is
     * released.
+    *
+    * @param addresses
+    *   which addresses keys may be fetched from. The other party's metadata chooses its `jwks_uri`, so this keeps it
+    *   from pointing the fetch at this server's own network.
     */
-  def ember[F[_]: {Async, Network, LoggerFactory}]: Resource[F, KeyResolutionService[F]] =
-    emberClient[F]().evalMap(client => make[F](client))
+  def ember[F[_]: {Async, Network, LoggerFactory}](
+      addresses: OutgoingAddresses = OutgoingAddresses.PublicOnly
+  ): Resource[F, KeyResolutionService[F]] =
+    emberClient[F](addresses = addresses).evalMap(client => make[F](client))
 
   private[client] val LoggerName = "identitychaining.http.client.HttpKeyResolutionService"
 }

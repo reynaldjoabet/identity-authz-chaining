@@ -9,6 +9,7 @@ import scala.concurrent.duration.{MILLISECONDS, SECONDS}
 
 import identitychaining.core.domain.*
 import identitychaining.core.domain.oauth.BasicCredentials
+import identitychaining.core.http.OutgoingAddresses
 import identitychaining.core.service.CommonHttpClient
 import identitychaining.http.server.BasicAuthorization
 import identitychaining.testkit.{HandlerClient, SelfSignedServer}
@@ -114,12 +115,12 @@ object ZioHttpCommonHttpClientSpec extends ZIOSpecDefault {
       ZIO
         .serviceWithZIO[CommonHttpClient](_.getJson(local(1), limit, patient).either)
         .map(r => assertTrue(r.left.exists(_.contains("failed"))))
-    }.provide(ZioHttpCommonHttpClient.live),
+    }.provide(ZioHttpCommonHttpClient.live(OutgoingAddresses.Unrestricted)),
     test("refuses a certificate no trusted authority has signed, which zio-http's default client accepts") {
       ZIO.scoped {
         for {
           server   <- SelfSignedServer.start("localhost")
-          refused  <- getOver(verifyingClient(), server)
+          refused  <- getOver(verifyingClient(addresses = OutgoingAddresses.Unrestricted), server)
           accepted <- getOver(Client.default, server)
         } yield assertTrue(refused.left.exists(_.contains("failed")), accepted == Right("{}"))
       }
@@ -129,7 +130,11 @@ object ZioHttpCommonHttpClientSpec extends ZIOSpecDefault {
         for {
           right <- SelfSignedServer.start("localhost")
           wrong <- SelfSignedServer.start("other.example")
-          trusting = (s: SelfSignedServer) => verifyingClient(trust = ClientSSLConfig.FromCertBytes(s.certificate))
+          trusting = (s: SelfSignedServer) =>
+            verifyingClient(
+              trust = ClientSSLConfig.FromCertBytes(s.certificate),
+              addresses = OutgoingAddresses.Unrestricted
+            )
           accepted <- getOver(trusting(right), right)
           refused  <- getOver(trusting(wrong), wrong)
         } yield assertTrue(accepted == Right("{}"), refused.left.exists(_.contains("failed")))
@@ -139,9 +144,30 @@ object ZioHttpCommonHttpClientSpec extends ZIOSpecDefault {
       ZIO.scoped {
         for {
           server <- SelfSignedServer.start("localhost")
-          answer <- getOver(verifyingClient(trust = ClientSSLConfig.FromCertBytes(server.certificate)), server)
+          trusting = verifyingClient(
+            trust = ClientSSLConfig.FromCertBytes(server.certificate),
+            addresses = OutgoingAddresses.Unrestricted
+          )
+          answer <- getOver(trusting, server)
           opened <- server.connections
         } yield assertTrue(answer == Right("{}"), opened == 1)
+      }
+    },
+    test("does not connect to an address inside, by name or by number") {
+      ZIO.scoped {
+        for {
+          server <- SelfSignedServer.start("localhost")
+          trust = ClientSSLConfig.FromCertBytes(server.certificate)
+          urls  = List("localhost", "127.0.0.1", "[::1]", "169.254.169.254")
+            .map(host => valid(HttpsUrl.either(s"https://$host:${server.port}/")))
+          answers <- ZIO
+            .foreach(urls)(url => ZIO.serviceWithZIO[CommonHttpClient](_.getJson(url, limit, patient).either))
+            .provide(
+              verifyingClient(trust = trust, addresses = OutgoingAddresses.PrivateNetworksAllowed),
+              ZioHttpCommonHttpClient.layer
+            )
+          opened <- server.connections
+        } yield assertTrue(answers.forall(_.left.exists(_.contains("loopback, link-local or reserved"))), opened == 0)
       }
     }
   ) @@ TestAspect.withLiveClock

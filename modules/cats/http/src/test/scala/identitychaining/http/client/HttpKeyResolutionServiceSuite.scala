@@ -140,7 +140,7 @@ class HttpKeyResolutionServiceSuite extends CatsEffectSuite {
   extension [A](a: A) private def tap(f: A => Unit): A = { f(a); a }
 
   test("over Ember, a JWK Set that cannot be fetched is an error, not an exception") {
-    HttpKeyResolutionService.ember[IO].use { r =>
+    HttpKeyResolutionService.ember[IO]().use { r =>
       r.keysFor(KeySource.Remote(RemoteKeyLocation.JwksUrl(valid(HttpsUrl.either("https://127.0.0.1:1/jwks")))))
         .map(got => assert(got.isLeft, got))
     }

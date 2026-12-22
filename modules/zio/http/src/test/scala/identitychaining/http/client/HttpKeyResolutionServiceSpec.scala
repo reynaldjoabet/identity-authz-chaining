@@ -220,7 +220,7 @@ object HttpKeyResolutionServiceSpec extends ZIOSpecDefault {
     ZIO
       .serviceWithZIO[KeyResolutionService](_.keysFor(KeySource.Remote(unreachable)).either)
       .map(r => assertTrue(r.isLeft))
-  }.provide(ZioHttpCommonHttpClient.live, HttpKeyResolutionService.layer()) @@ TestAspect.withLiveClock
+  }.provide(ZioHttpCommonHttpClient.live(), HttpKeyResolutionService.layer()) @@ TestAspect.withLiveClock
 
   def spec: Spec[Any, Any] =
     suite("HttpKeyResolutionService")(fetching, refreshing, failing, weakKeys, static, live)

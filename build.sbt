@@ -108,6 +108,8 @@ lazy val authorizationServer = project
   .settings(
     name           := "identity-authz-chaining-authorization-server",
     publish / skip := true,
+    // The tests check that production refuses the keys and secrets published there.
+    Test / unmanagedResourceDirectories += (ThisBuild / baseDirectory).value / "deploy" / "local",
     libraryDependencies ++= Seq(jsonMacros, munit % Test)
   )
 
