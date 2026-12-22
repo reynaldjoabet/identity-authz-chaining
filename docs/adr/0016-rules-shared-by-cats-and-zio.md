@@ -25,7 +25,7 @@ Three ways were considered:
 ## Consequences
 
 - A security check is changed in one place, for both versions.
-- The order of the steps exists twice. The same test cases run against both versions, so a difference shows up as a failing test. A new case goes in both suites.
+- The order of the steps exists twice. The same test cases run against both versions, so a difference shows up as a failing test. A new case goes in both suites. The cases of the repositories are written once, in `testkit/*RepositoryCases`, and every repository runs them through `*RepositorySuite` or `*RepositorySpec`.
 - An application depends on one version, never on both: the same class names would clash on its classpath.
 - 22 modules instead of 8, and a longer build.
 - A caller of the cats version that passed an `Ior` passes an `ExchangeTarget`.

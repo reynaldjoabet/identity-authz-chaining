@@ -163,14 +163,6 @@ object TokenExchangeServiceSpec extends ZIOSpecDefault {
       val linked = tokenExchangeService(config = tokenExchangeConfig.copy(errorUri = Some(aJwksUri)))
       exchange(tokenExchangeForm(accessToken(), "resource" -> "https://as.c.example/"), service = linked)
         .map(r => assertTrue(r.left.exists(_.uri == Some(aJwksUri))))
-    },
-    test("configuration that is ambiguous is refused") {
-      val clash = TargetDomain(DomainId("c"), bIssuer, resources = Set(bAsResource))
-      assertTrue(
-        InMemoryTargetDomainRepository(List(targetB, clash)).isLeft,
-        InMemoryTargetDomainRepository(List(targetB, targetB)).isLeft,
-        InMemoryTargetDomainRepository(List(TargetDomain(DomainId("c"), bIssuer))).isLeft
-      )
     }
   )
 

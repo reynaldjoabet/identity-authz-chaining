@@ -9,7 +9,6 @@ import scala.jdk.CollectionConverters.*
 import identitychaining.core.domain.*
 import identitychaining.core.domain.oauth.{BasicCredentials, GrantType, TokenRequestForm}
 import identitychaining.tokenexchange.domain.{GrantAudience, TargetDomain, TranscribedClaims}
-import identitychaining.tokenexchange.persistence.InMemoryTargetDomainRepository
 import identitychaining.testkit.CatsDomainA.*
 import identitychaining.testkit.DomainA.*
 import identitychaining.testkit.Results.*
@@ -209,12 +208,5 @@ class TokenExchangeServiceSuite extends CatsEffectSuite {
   test("the wrong grant_type is refused") {
     exchange(TokenRequestForm.of("grant_type" -> GrantType.JwtBearer.value))
       .map(expectError(_, "unsupported_grant_type"))
-  }
-
-  test("InMemoryTargetDomainRepository refuses ambiguous configuration") {
-    val clash = TargetDomain(DomainId("c"), bIssuer, resources = Set(bAsResource))
-    assert(InMemoryTargetDomainRepository[IO](List(targetB, clash)).isLeft)
-    assert(InMemoryTargetDomainRepository[IO](List(targetB, targetB)).isLeft)
-    assert(InMemoryTargetDomainRepository[IO](List(TargetDomain(DomainId("c"), bIssuer))).isLeft)
   }
 }

@@ -10,7 +10,6 @@ import scala.jdk.CollectionConverters.*
 import identitychaining.core.domain.*
 import identitychaining.core.domain.jwt.ExpectedJwtType
 import identitychaining.core.domain.oauth.{BasicCredentials, GrantType, TokenRequestForm}
-import identitychaining.jwtgrant.persistence.InMemoryTrustedDomainRepository
 import identitychaining.testkit.CatsDomainB.*
 import identitychaining.testkit.DomainB.*
 import identitychaining.testkit.Results.*
@@ -211,9 +210,5 @@ class AccessTokenServiceSuite extends CatsEffectSuite {
       expectError(missing, "invalid_request")
       expectError(twice, "invalid_request")
     }
-  }
-
-  test("InMemoryTrustedDomainRepository refuses an issuer trusted twice") {
-    assert(InMemoryTrustedDomainRepository[IO](List(trustedA, trustedA.copy(id = DomainId("a2")))).isLeft)
   }
 }

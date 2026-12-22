@@ -31,4 +31,7 @@ feature module's `persistence` package.
   skunk or doobie, or zio-jdbc);
   only the app depends on it, and chooses it in `wiring.Application` with the connection settings from the
   environment.
-- Test it against a real Postgres (Testcontainers), in `it/cats` or `it/zio`.
+- Test it against a real Postgres (Testcontainers), in `it/cats` or `it/zio`, with the tests every repository must
+  pass: extend `ClientRepositorySuite`, `TargetDomainRepositorySuite` and `TrustedDomainRepositorySuite` (`*Spec` on
+  ZIO) and have `repositoryOf` write the given entries to empty tables. They cover what a database can get wrong: ids
+  that differ only in case or a trailing space, an empty limit read back as no limit, and a field that is not stored.

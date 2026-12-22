@@ -192,9 +192,6 @@ object AccessTokenServiceSpec extends ZIOSpecDefault {
         missing <- request(TokenRequestForm.of("grant_type" -> GrantType.JwtBearer.value))
         twice   <- request(jwtBearerForm(grant(), "scope" -> "read", "scope" -> "write"))
       } yield refusedWith(missing, "invalid_request") && refusedWith(twice, "invalid_request")
-    },
-    test("an issuer trusted twice is refused") {
-      assertTrue(InMemoryTrustedDomainRepository(List(trustedA, trustedA.copy(id = DomainId("a2")))).isLeft)
     }
   )
 
