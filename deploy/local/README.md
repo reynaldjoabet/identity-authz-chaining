@@ -23,7 +23,8 @@ the registrations to a database (see `modules/postgres/README.md`).
 ## Try the chain
 
 A only exchanges access tokens it issued itself, which no endpoint here issues: sign one with A's key from `app.env`
-(an RFC 9068 `at+jwt` with `iss` `https://as.a.example`, `client_id` `client-a` and a `scope`), then:
+(an RFC 9068 `at+jwt` with `iss` `https://as.a.example`, `client_id` `client-a` and `scope` `read`, the only scope both
+registrations allow), then:
 
 ```sh
 # 1. At A: exchange the access token for a JWT authorization grant for B.
@@ -33,10 +34,11 @@ curl -u client-a:dev-secret-client-a localhost:8081/token \
   --data-urlencode subject_token_type=urn:ietf:params:oauth:token-type:access_token \
   --data-urlencode resource=https://as.b.example
 
-# 2. At B: present the grant for an access token of domain B.
+# 2. At B: present the grant for an access token for B's API. `resource` is required: it becomes the token's `aud`.
 curl -u client-a:dev-secret-client-a localhost:8082/token \
   --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer \
-  --data-urlencode assertion="$GRANT"
+  --data-urlencode assertion="$GRANT" \
+  --data-urlencode resource=https://api.b.example/
 ```
 
 Each also serves `/.well-known/oauth-authorization-server`, `/jwks`, `/health/live` and `/health/ready`.

@@ -26,7 +26,7 @@ import identitychaining.tokenexchange.domain.{GrantAudience, TargetDomain}
   * @param allowedClients
   *   the clients that may chain to this domain; absent means every client
   * @param scopes
-  *   the scopes a grant for this domain may carry; absent means any
+  *   the scopes a grant for this domain may carry; absent means those of the `subject_token`, and none if it has none
   */
 final case class TargetDomainSettings(
     id: String,

@@ -14,9 +14,9 @@ import identitychaining.core.service.JwtService
 import identitychaining.jwtgrant.config.JwtAuthorizationGrantConfig
 import identitychaining.jwtgrant.domain.{GrantedAccess, IssuedAccessToken, ValidatedJwtAuthorizationGrant}
 
-/** JWT access tokens in the form of RFC 9068: `typ` `at+jwt`, `iss`, `sub` (the local subject), `aud` (the resource, or
-  * the config's default), `iat`, `exp`, `jti`, `client_id` of the authenticated client, `scope`, and the claims the
-  * policy copied from the grant.
+/** JWT access tokens in the form of RFC 9068: `typ` `at+jwt`, `iss`, `sub` (the local subject), `aud` (the resource),
+  * `iat`, `exp`, `jti`, `client_id` of the authenticated client, `scope`, and the claims the policy copied from the
+  * grant.
   */
 final class JwtAccessTokenIssuanceService[F[_]: Sync](config: JwtAuthorizationGrantConfig, key: SigningKey)
     extends AccessTokenIssuanceService[F] {
@@ -36,11 +36,11 @@ final class JwtAccessTokenIssuanceService[F[_]: Sync](config: JwtAuthorizationGr
       Sync[F].delay {
         val base     = access.claims.foldLeft(JWTClaimsSet.Builder()) { case (b, (k, v)) => b.claim(k, v) }
         val scoped   = access.scope.fold(base)(s => base.claim("scope", Scope.render(s)))
-        val withAud  = access.resource.orElse(config.defaultAudience).fold(scoped)(a => scoped.audience(a))
-        val withClnt = client.fold(withAud)(c => withAud.claim("client_id", c.id))
+        val withClnt = client.fold(scoped)(c => scoped.claim("client_id", c.id))
         val claims   = withClnt
           .issuer(config.issuer)
           .subject(access.subject)
+          .audience(access.resource)
           .issueTime(Date.from(now))
           .expirationTime(Date.from(exp))
           .jwtID(UUID.randomUUID().toString)

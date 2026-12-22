@@ -123,12 +123,17 @@ class ApplicationSuite extends CatsEffectSuite {
   test("as domain B, a client gets an access token for domain A's grant, once") {
     for {
       routes <- wire(file(trust = List(trusted())), asDomainA = false).map(valid)
-      form = UrlForm("grant_type" -> GrantType.JwtBearer.value, "assertion" -> DomainB.grant())
+      form = UrlForm(
+        "grant_type" -> GrantType.JwtBearer.value,
+        "assertion"  -> DomainB.grant(),
+        "resource"   -> bApi
+      )
       first  <- token(routes, form)
       access <- body[AccessTokenResponse](first).map(_.accessToken)
       second <- token(routes, form)
     } yield {
       assertEquals(claimsOf(access.value)._2.getIssuer, bIssuer: String)
+      assertEquals(claimsOf(access.value)._2.getAudience.get(0), bApi: String)
       assertEquals(second.status, Status.BadRequest)
     }
   }

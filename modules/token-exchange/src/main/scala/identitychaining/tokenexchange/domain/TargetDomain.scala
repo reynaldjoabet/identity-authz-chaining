@@ -17,7 +17,8 @@ import identitychaining.core.domain.*
   * @param allowedClients
   *   the clients that may chain to this domain; None lets any client that passes client authentication
   * @param scopes
-  *   the most a grant for this domain may carry; None leaves it to the `subject_token` and the request
+  *   the most a grant for this domain may carry; None leaves it to the `subject_token`. If that has no scope either, a
+  *   request for any scope is refused
   * @param forwardClaims
   *   the claims of the `subject_token` copied into the grant. Empty by default, for data minimization (RFC 10092
   *   section 2.5): targets have to agree on the names.

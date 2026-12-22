@@ -16,9 +16,11 @@ import identitychaining.core.domain.keys.KeySource
   *   refuses every explicitly typed JWT, such as an access token (`at+jwt`), a WAG or an ID-JAG, so none of them is
   *   accepted as this grant.
   * @param scopes
-  *   the most an access token from this domain's grants may carry; None leaves it to the grant and the request
+  *   the most an access token from this domain's grants may carry; None leaves it to the grant. If that has no scope
+  *   either, a request for any scope is refused
   * @param resources
-  *   the `resource` values this domain's users may get tokens for; None allows any
+  *   the `resource` values this domain's users may get tokens for; None allows any. The config's `defaultAudience` is
+  *   held to it too
   * @param copyClaims
   *   the claims of the grant copied into the access token (RFC 10092 section 2.5, "including grant claims")
   */

@@ -27,7 +27,8 @@ import identitychaining.core.domain.*
   * @param accessTokenTtl
   *   how long access tokens live. The RFC's example uses 60 seconds.
   * @param defaultAudience
-  *   the access token's `aud` when the request has no `resource` (RFC 9068 section 3 requires one)
+  *   the access token's `aud` when the request has no `resource`. None refuses such requests, since RFC 9068 requires
+  *   an `aud`. A domain limited to some `resources` gets it only if they include it.
   * @param errorUri
   *   link for errors an administrator can resolve
   * @param retryAfter

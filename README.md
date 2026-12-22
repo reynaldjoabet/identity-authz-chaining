@@ -39,7 +39,7 @@ cannot reach any I/O library, and code that crosses roles does not compile
 | `modules/token-exchange` | `identitychaining.tokenexchange` | client-authentication | The domain A role: the token exchange that issues the JWT authorization grant (section 2.3) |
 | `modules/jwt-grant` | `identitychaining.jwtgrant` | client-authentication | The domain B role: the access token request with the grant (section 2.4) |
 | `modules/http` | `identitychaining.http` | core | HTTP adapters with no server engine: outgoing calls and key fetching (`http.client`), the token endpoint, metadata, JWK Set and health routes (`http.server`) |
-| `modules/chaining-client` | `identitychaining.client` | http | The client in domain A that chains to domain B (section 2.1) |
+| `modules/chaining-client` | `identitychaining.client` | core | The client in domain A that chains to domain B (section 2.1) |
 | `modules/authorization-server` | `identitychaining.authorizationserver` | token-exchange, jwt-grant, http | The runnable AS: configuration, wiring, the Ember server, `Main`. It serves the token exchange, the JWT grant or both, as its registrations say ([ADR 13](docs/adr/0013-one-authorization-server-app.md)) |
 | `it` | test only | all | End-to-end tests: the client chaining through both roles over an in-memory network |
 | `modules/postgres`, `modules/redis` | not built yet | | A README each, saying which adapters go there |
@@ -78,7 +78,7 @@ and iron. Each file holds one type and its companion; a refined type's iron cons
 | http4s routes | `http.server.AuthorizationServerRoutes` | Token endpoint (dispatch by `grant_type`), metadata and JWK Set, at the URLs the metadata advertises |
 | Client | `client.service.ChainingClientService`, `client.config.ChainingClientConfig` | Configured once with domain A's AS, its credentials and the credentials for each domain B; `chain` finds B's AS (static mapping, then RFC 9728), exchanges the token at A and presents the JWT authorization grant at B. `exchange` and `requestAccessToken` are the single steps |
 | Discovery | `client.service.DiscoveryService` | RFC 9728 protected resource metadata and RFC 8414 AS metadata, giving a `RemoteAuthorizationServer` |
-| Outgoing HTTP | `http.client` package (`http/client/package.scala`) | Every outgoing call goes through `getJson` and `postForm`, under a size limit and a timeout; `http.client.emberClient` is the http4s Ember client used by `ChainingClientService.ember`, `DiscoveryService.ember` and `HttpKeyResolutionService.ember`: per-request timeout, connection pool, no redirects. All three also take any http4s `Client` |
+| Outgoing HTTP | `core.service.OutgoingHttpService`, `http.client.Http4sOutgoingHttpService` | The client sends its requests through the port ([ADR 15](docs/adr/0015-chaining-client-behind-a-port.md)), e.g. `Http4sOutgoingHttpService.ember(config.timeout).map(ChainingClientService(config, _))`. Every call has a size limit and a timeout. `http.client.emberClient` is the http4s Ember client behind it and `HttpKeyResolutionService.ember`: per-request timeout, connection pool, no redirects. Both adapters also take any http4s `Client` |
 | App | `authorizationserver.wiring.Application`, `authorizationserver.config.ServerSettings`, `authorizationserver.wiring.ServerLauncher`, `authorizationserver.config.Registrations` | Configuration from the environment and a registrations file, checked before listening; the grants follow from the registered domains; Ember server with health routes; graceful shutdown |
 
 ### Choices on what the RFC leaves open
@@ -90,6 +90,8 @@ and iron. Each file holds one type and its companion; a refined type's iron cons
 | `jti` and replay (5.5) | A always sends a `jti`; B requires one by default and accepts each once (`InMemoryReplayProtectionService`, one per instance) |
 | Lifetimes | Grant 60 s, access token 5 minutes, both configurable |
 | Client authentication | Required at both ASes by default (5.1, 5.3, 5.5) |
+| Scope nobody granted (2.5) | If neither the incoming token or grant nor the domain's `scopes` lists any, a request for a scope is refused (`invalid_scope`) |
+| `resource` at B | Required, because the access token needs an `aud` (RFC 9068); a library user can set `defaultAudience` instead. Either way it must be among the domain's `resources`, if it lists any |
 | Claim names (2.5) | Nothing forwarded unless listed per domain (`forwardClaims`, `copyClaims`); registered claims can't be listed (`ExtraClaimName`) |
 
 ### Not implemented

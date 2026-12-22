@@ -52,12 +52,17 @@ final class AccessTokenService[F[_]: Sync](
         OAuthError.invalidClient("client authentication is required", basic.isDefined)
       )
       request <- EitherT.fromEither[F](AccessTokenRequest.from(form))
+      // Before the grant is validated, which uses it up: the client can add the parameter and send it again.
+      resource <- EitherT.fromOption[F](
+        request.resource.orElse(config.defaultAudience),
+        OAuthError.invalidTarget("resource is required")
+      )
       grant   <- EitherT(validator.validate(request.jwtAuthorizationGrant)).leftMap(grantError)
       subject <- EitherT.fromOptionF(
         subjects.localSubject(grant),
         OAuthError.invalidGrant(s"the subject is not known in this domain").copy(uri = config.errorUri)
       )
-      access <- EitherT(policy.decide(grant, subject, request.scope, request.resource)).leftMap(policyError(grant))
+      access <- EitherT(policy.decide(grant, subject, request.scope, resource)).leftMap(policyError(grant))
       token  <- EitherT.liftF(tokens.issue(grant, access, client))
     } yield AccessTokenResponse(
       token.token,

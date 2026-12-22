@@ -123,8 +123,9 @@ final class TokenExchangeService[F[_]: Sync](
     }
 
   /** The scope of the grant: what was asked for, within what the `subject_token` and the target allow (RFC 10092
-    * section 2.5, "controlling scope"). Nothing asked for means all that is allowed. An empty result is refused rather
-    * than sent without a scope, which B's AS could read as "no limit".
+    * section 2.5, "controlling scope"). Nothing asked for means all that is allowed. If neither the token nor the
+    * target lists scopes, nobody granted any, so a request for one is refused. An empty result is refused rather than
+    * sent without a scope, which B's AS could read as "no limit".
     */
   private def limitScope(
       ofToken: Option[Set[Scope]],
@@ -135,10 +136,7 @@ final class TokenExchangeService[F[_]: Sync](
       case (Some(t), Some(p)) => Some(t.intersect(p))
       case (t, p)             => t.orElse(p)
     }
-    val granted = (requested, ceiling) match {
-      case (Some(r), Some(c)) => Some(r.intersect(c))
-      case (r, c)             => r.orElse(c)
-    }
+    val granted = requested.fold(ceiling)(r => Some(r.intersect(ceiling.getOrElse(Set.empty))))
     granted match {
       case Some(s) if s.isEmpty => Left(OAuthError.invalidScope("none of the requested scope may be chained"))
       case other                => Right(other)

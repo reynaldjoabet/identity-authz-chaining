@@ -71,6 +71,11 @@ object DomainB {
   def grant(claims: JWTClaimsSet = grantClaims().build(), key: ECKey = aKey, typ: Option[String] = None): String =
     sign(key, typ, claims)
 
-  def jwtBearerForm(assertion: String, extra: (String, String)*): TokenRequestForm =
-    TokenRequestForm.of((List("grant_type" -> GrantType.JwtBearer.value, "assertion" -> assertion) ++ extra)*)
+  /** For B's API, unless `extra` names another `resource`. */
+  def jwtBearerForm(assertion: String, extra: (String, String)*): TokenRequestForm = {
+    val resource = if (extra.exists(_._1 == "resource")) Nil else List("resource" -> (bApi: String))
+    TokenRequestForm.of(
+      (List("grant_type" -> GrantType.JwtBearer.value, "assertion" -> assertion) ++ resource ++ extra)*
+    )
+  }
 }

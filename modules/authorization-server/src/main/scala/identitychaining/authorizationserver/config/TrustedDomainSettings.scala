@@ -24,7 +24,7 @@ import identitychaining.jwtgrant.domain.TrustedDomain
   * @param jwtType
   *   the `typ` its grants carry; absent means untyped (`JWT` or no `typ`)
   * @param scopes
-  *   the scopes its grants may ask for; absent means any
+  *   the scopes its grants may ask for; absent means those of the grant, and none if it has none
   * @param resources
   *   the resources its grants may name; absent means any
   */

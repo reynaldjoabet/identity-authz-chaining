@@ -81,6 +81,17 @@ class TokenExchangeServiceSuite extends CatsEffectSuite {
     }
   }
 
+  test("with no scope in the subject_token or the target, a request for one is refused: nobody granted it") {
+    val token = accessToken(scope = None)
+    for {
+      asked <- exchange(tokenExchangeForm(token, "resource" -> bAsResource, "scope" -> "admin"))
+      none  <- exchange(tokenExchangeForm(token, "resource" -> bAsResource))
+    } yield {
+      expectError(asked, "invalid_scope")
+      assertEquals(Option(claimsOf(tokenOf(none).jwtAuthorizationGrant.value)._2.getClaim("scope")), None)
+    }
+  }
+
   test("the target's scopes cap the grant") {
     tokenExchangeService(targets = List(targetB.copy(scopes = Some(scopes("read")))))
       .flatMap(_.handle(basic, tokenExchangeForm(accessToken(), "resource" -> bAsResource)))

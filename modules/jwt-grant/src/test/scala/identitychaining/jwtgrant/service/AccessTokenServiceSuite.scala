@@ -128,6 +128,52 @@ class AccessTokenServiceSuite extends CatsEffectSuite {
     }
   }
 
+  test("with no scope in the grant or the domain, a request for one is refused: nobody granted it") {
+    for {
+      asked <- requestAccessToken(jwtBearerForm(grant(), "scope" -> "admin"))
+      none  <- requestAccessToken(jwtBearerForm(grant()))
+    } yield {
+      expectError(asked, "invalid_scope")
+      assertEquals(Option(claimsOf(tokenOf(none).accessToken.value)._2.getClaim("scope")), None)
+    }
+  }
+
+  test("without a scope in the grant, the domain's scopes are the limit") {
+    accessTokenService(domains = List(trustedA.copy(scopes = Some(scopes("read"))))).flatMap { ep =>
+      (
+        ep.handle(basic, jwtBearerForm(grant(), "scope" -> "read admin")),
+        ep.handle(basic, jwtBearerForm(grant(), "scope" -> "admin"))
+      ).tupled.map { case (some, none) =>
+        assertEquals(tokenOf(some).scope, Some(scopes("read")))
+        expectError(none, "invalid_scope")
+      }
+    }
+  }
+
+  test("a request without resource is refused, and does not use up the grant (RFC 9068 requires aud)") {
+    val g       = grant()
+    val without = TokenRequestForm.of("grant_type" -> GrantType.JwtBearer.value, "assertion" -> g)
+    accessTokenService().flatMap { ep =>
+      (ep.handle(basic, without), ep.handle(basic, jwtBearerForm(g))).tupled.map { case (refused, retried) =>
+        expectError(refused, "invalid_target")
+        assertEquals(claimsOf(tokenOf(retried).accessToken.value)._2.getAudience.asScala.toList, List(bApi: String))
+      }
+    }
+  }
+
+  test("defaultAudience is the aud of a request without resource, within the domain's resources") {
+    val config    = jwtAuthorizationGrantConfig.copy(defaultAudience = Some(bApi))
+    val elsewhere = trustedA.copy(resources = Some(Set(bAsResource)))
+    def request() = TokenRequestForm.of("grant_type" -> GrantType.JwtBearer.value, "assertion" -> grant())
+    for {
+      ok      <- accessTokenService(config).flatMap(_.handle(basic, request()))
+      refused <- accessTokenService(config, domains = List(elsewhere)).flatMap(_.handle(basic, request()))
+    } yield {
+      assertEquals(claimsOf(tokenOf(ok).accessToken.value)._2.getAudience.asScala.toList, List(bApi: String))
+      expectError(refused, "invalid_target")
+    }
+  }
+
   test("a domain can be limited to some resources") {
     val limited = trustedA.copy(resources = Some(Set(bApi)))
     accessTokenService(domains = List(limited)).flatMap { ep =>

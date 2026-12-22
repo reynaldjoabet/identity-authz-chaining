@@ -23,6 +23,12 @@
           ]
         }
       },
+      "scopes": [
+        "read"
+      ],
+      "resources": [
+        "https://api.b.example/"
+      ],
       "copy_claims": [
         "email"
       ]

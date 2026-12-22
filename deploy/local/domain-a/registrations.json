@@ -15,6 +15,9 @@
       "audiences": [
         "b.example"
       ],
+      "scopes": [
+        "read"
+      ],
       "forward_claims": [
         "email"
       ]

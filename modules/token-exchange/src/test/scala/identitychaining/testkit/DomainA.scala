@@ -57,11 +57,11 @@ object DomainA {
       )
     }
 
-  /** An access token A's AS issued to `client-a` for the user (RFC 9068). */
+  /** An access token A's AS issued to `client-a` for the user (RFC 9068). A claim set to null is left out. */
   def accessToken(
       now: Instant = Instant.now(),
       client: String = clientId,
-      scope: String = "read write",
+      scope: Option[String] = Some("read write"),
       key: ECKey = aKey,
       typ: String = "at+jwt",
       lifetimeSeconds: Long = 3600,
@@ -78,7 +78,7 @@ object DomainA {
             .subject(user)
             .audience("https://api.a.example/")
             .claim("client_id", client)
-            .claim("scope", scope)
+            .claim("scope", scope.orNull)
             .claim("email", "johndoe@a.example")
             .claim("employee_number", "4711")
             .issueTime(Date.from(now))
