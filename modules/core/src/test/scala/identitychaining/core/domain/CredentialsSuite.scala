@@ -14,6 +14,28 @@ class CredentialsSuite extends FunSuite {
     assert(!identitychaining.core.domain.oauth.BasicCredentials("id", "s3cr3t").toString.contains("s3cr3t"))
   }
 
+  test("credentials do not show their value inside other values") {
+    // A case class's fields are printed and reachable through productIterator, so none of these is one.
+    val all: List[Matchable] = List(
+      valid(ClientSecret.either("s3cr3t.a.b")),
+      valid(SubjectToken.either("s3cr3t.a.b")),
+      valid(IssuedToken.either("s3cr3t.a.b")),
+      valid(Assertion.either("s3cr3t.a.b"))
+    )
+    all.foreach { c =>
+      assert(!Some(c).toString.contains("s3cr3t"), c)
+      assert(!c.isInstanceOf[Product], c)
+    }
+  }
+
+  test("credentials are equal by value") {
+    val a = valid(SubjectToken.either("token-one"))
+    assertEquals(a, valid(SubjectToken.either("token-one")))
+    assertEquals(a.hashCode, valid(SubjectToken.either("token-one")).hashCode)
+    assertNotEquals(a, valid(SubjectToken.either("token-two")))
+    assertEquals(valid(Assertion.either("a.b.c")), valid(Assertion.either("a.b.c")))
+  }
+
   test("client secret hashes") {
     val secret = valid(ClientSecret.either("2YotnFZFEjr1zCsicMWpAA"))
     val other  = valid(ClientSecret.either("2YotnFZFEjr1zCsicMWpAB"))

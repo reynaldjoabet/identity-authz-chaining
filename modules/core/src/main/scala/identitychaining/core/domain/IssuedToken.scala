@@ -5,16 +5,25 @@ import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import identitychaining.core.json.stringCodec
 
 /** A token this library issues or receives: a JWT grant or an access token. */
-final case class IssuedToken private (value: String) derives CanEqual {
+final class IssuedToken private (val value: String) {
   override def toString: String = "IssuedToken([redacted])"
+
+  override def equals(other: Any): Boolean = other match {
+    case that: IssuedToken => ConstantTime.same(value, that.value)
+    case _                 => false
+  }
+
+  override def hashCode: Int = value.hashCode
 }
 
 object IssuedToken {
+  given CanEqual[IssuedToken, IssuedToken] = CanEqual.derived
+
   def either(value: String): Either[String, IssuedToken] =
-    Either.cond(value.nonEmpty, new IssuedToken(value), "Should not be empty")
+    Either.cond(value.nonEmpty, IssuedToken(value), "Should not be empty")
 
   /** For tokens this library has just signed. */
-  private[identitychaining] def signed(value: String): IssuedToken = new IssuedToken(value)
+  private[identitychaining] def signed(value: String): IssuedToken = IssuedToken(value)
 
   private[core] given codec: JsonValueCodec[IssuedToken] = stringCodec("token")(either)(_.value)
 }
