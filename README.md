@@ -28,29 +28,44 @@ Neither domain hands its own tokens to the other, and each keeps control of who 
 
 ## Modules
 
-The business code is split by role, the adapters by technology, and dependencies point inward: business modules
-cannot reach any I/O library, and code that crosses roles does not compile
+There are two versions, one on cats-effect and http4s, one on ZIO and zio-http. The rules are written once, split by
+role, with no effect library and no I/O. `modules/cats` and `modules/zio` hold only what performs effects: the services
+that run the rules, the ports, the HTTP adapters and a runnable server. Neither depends on the other, so an
+application pulls in one of them ([ADR 16](docs/adr/0016-rules-shared-by-cats-and-zio.md)).
+
+Dependencies point inward: a role's module cannot reach any I/O library, and code that crosses roles does not compile
 ([ADR 12](docs/adr/0012-modules-by-technology.md)).
 
-| Module | Package | Depends on | For |
+| Rules, in `modules/` | cats, in `modules/cats/` | ZIO, in `modules/zio/` | For |
 |---|---|---|---|
-| `modules/core` | `identitychaining.core` | | The shared domain and the pure services every role uses: value types, OAuth vocabulary, token requests and responses, metadata, JWT signing and checks, the ports, the in-memory adapters |
-| `modules/client-authentication` | `identitychaining.clientauth` | core | Client authentication at a token endpoint, and the client registrations |
-| `modules/token-exchange` | `identitychaining.tokenexchange` | client-authentication | The domain A role: the token exchange that issues the JWT authorization grant (section 2.3) |
-| `modules/jwt-grant` | `identitychaining.jwtgrant` | client-authentication | The domain B role: the access token request with the grant (section 2.4) |
-| `modules/http` | `identitychaining.http` | core | HTTP adapters with no server engine: outgoing calls and key fetching (`http.client`), the token endpoint, metadata, JWK Set and health routes (`http.server`) |
-| `modules/chaining-client` | `identitychaining.client` | core | The client in domain A that chains to domain B (section 2.1) |
-| `modules/authorization-server` | `identitychaining.authorizationserver` | token-exchange, jwt-grant, http | The runnable AS: configuration, wiring, the Ember server, `Main`. It serves the token exchange, the JWT grant or both, as its registrations say ([ADR 13](docs/adr/0013-one-authorization-server-app.md)) |
-| `it` | test only | all | End-to-end tests: the client chaining through both roles over an in-memory network |
-| `modules/postgres`, `modules/redis` | not built yet | | A README each, saying which adapters go there |
+| `core` | `core` | `core` | The shared domain and what every role uses: value types, OAuth vocabulary, token requests and responses, metadata, JWT signing and checks. Per version: the ports and the in-memory adapters |
+| `client-authentication` | `client-authentication` | `client-authentication` | Client authentication at a token endpoint, and the client registrations |
+| `token-exchange` | `token-exchange` | `token-exchange` | The domain A role: the token exchange that issues the JWT authorization grant (section 2.3) |
+| `jwt-grant` | `jwt-grant` | `jwt-grant` | The domain B role: the access token request with the grant (section 2.4) |
+| `chaining-client` | `chaining-client` | `chaining-client` | The client in domain A that chains to domain B (section 2.1) |
+| | `http` | `http` | HTTP adapters: outgoing calls and key fetching (`http.client`), the token endpoint, metadata, JWK Set and health routes (`http.server`) |
+| `authorization-server` | `authorization-server` | `authorization-server` | The runnable AS: configuration, wiring, the HTTP server, `Main`. It serves the token exchange, the JWT grant or both, as its registrations say ([ADR 13](docs/adr/0013-one-authorization-server-app.md)). The shared part is the format of the registrations file |
+| | `it/cats` | `it/zio` | End-to-end tests: the client chaining through both roles over an in-memory network |
+
+`modules/postgres` and `modules/redis` are not built yet: a README each says which adapters go there.
+
+The root package is `identitychaining`; the ZIO version is under `identitychaining.zio`. In both, a type has the same
+name and place: `identitychaining.jwtgrant.service.AccessTokenService[F]` is
+`identitychaining.zio.jwtgrant.service.AccessTokenService` on ZIO. In build.sbt the rules have the plain names
+(`jwtGrant`), the versions a prefix (`catsJwtGrant`, `zioJwtGrant`; `zioCoreModule` and `zioHttpModule` for the two
+names the libraries already have).
 
 Inside every module the code is in ports and adapters ([ADR 3](docs/adr/0003-hexagonal-layout.md), [ADR 14](docs/adr/0014-ports-next-to-services.md)); for example:
 
 ```
-modules/jwt-grant/src/main/scala/identitychaining/jwtgrant/
+modules/jwt-grant/src/main/scala/identitychaining/jwtgrant/                 the rules
 ├── domain/       TrustedDomain, ValidatedJwtAuthorizationGrant, ...    data and invariants
 ├── config/       JwtAuthorizationGrantConfig                           settings
-├── service/      AccessTokenService, ...                               business rules
+├── service/      JwtAuthorizationGrantRules, AccessTokenRules, ...     decisions, as plain functions
+└── persistence/  TrustedDomainsByIssuer                                the checked index of a list
+
+modules/zio/jwt-grant/src/main/scala/identitychaining/zio/jwtgrant/         the same tree in modules/cats
+├── service/      AccessTokenService, ...                               runs the rules, in order
 │                 TrustedDomainRepository                               what they need from outside
 └── persistence/  InMemoryTrustedDomainRepository                       adapter, no library
 ```
@@ -60,8 +75,11 @@ in [docs/adr](docs/adr/README.md).
 
 ## What is implemented
 
-Package `identitychaining`, Scala 3, on cats-effect, http4s (Ember for outgoing calls), nimbus-jose-jwt, jsoniter-scala
-and iron. Each file holds one type and its companion; a refined type's iron constraint sits in the same file.
+Scala 3, nimbus-jose-jwt, jsoniter-scala and iron, with cats-effect and http4s (Ember) or ZIO and zio-http. Each file
+holds one type and its companion; a refined type's iron constraint sits in the same file.
+
+The names below are those of the cats version; the ZIO version has the same ones under `identitychaining.zio`, except
+where the table gives another. The ZIO services also have a `layer`, and fail with typed errors (`IO[OAuthError, A]`).
 
 | Part | Where | What it does |
 |---|---|---|
@@ -75,11 +93,11 @@ and iron. Each file holds one type and its companion; a refined type's iron cons
 | Client authentication | `clientauth.service.RegisteredClientAuthenticationService`, `clientauth.service.ClientRepository` | `client_secret_basic`, `client_secret_post`, `private_key_jwt` (with RFC 10070's `aud`), of the methods the config accepts |
 | Token requests and responses | `core.domain.tokenexchange.TokenExchangeRequest` and `TokenExchangeResponse`, `core.domain.jwtgrant.AccessTokenRequest` and `AccessTokenResponse` | RFC 8693 sections 2.1 and 2.2.1 (the exchange; the grant comes back with `issued_token_type` JWT and `token_type` `N_A`), RFC 7523 section 2.1 and RFC 6749 section 5.1 (the access token, no refresh token); the client writes the requests and reads the responses, the endpoints the other way round |
 | Metadata | `core.service.MetadataService`, `core.service.WellKnownService`, `core.domain.metadata.AuthorizationServerMetadata` | RFC 8414, with `identity_chaining_requested_token_types_supported` (section 3) on A's AS; only what this AS supports is published. The well-known URLs of RFC 8414 section 3, OIDC Discovery and RFC 9728 section 3 |
-| http4s routes | `http.server.AuthorizationServerRoutes` | Token endpoint (dispatch by `grant_type`), metadata and JWK Set, at the URLs the metadata advertises |
+| Routes | `http.server.AuthorizationServerRoutes` | Token endpoint (dispatch by `grant_type`), metadata and JWK Set, at the URLs the metadata advertises |
 | Client | `client.service.ChainingClientService`, `client.config.ChainingClientConfig` | Configured once with domain A's AS, its credentials and the credentials for each domain B; `chain` finds B's AS (static mapping, then RFC 9728), exchanges the token at A and presents the JWT authorization grant at B. `exchange` and `requestAccessToken` are the single steps |
 | Discovery | `client.service.DiscoveryService` | RFC 9728 protected resource metadata and RFC 8414 AS metadata, giving a `RemoteAuthorizationServer` |
-| Outgoing HTTP | `core.service.OutgoingHttpService`, `http.client.Http4sOutgoingHttpService` | The client sends its requests through the port ([ADR 15](docs/adr/0015-chaining-client-behind-a-port.md)), e.g. `Http4sOutgoingHttpService.ember(config.timeout).map(ChainingClientService(config, _))`. Every call has a size limit and a timeout. `http.client.emberClient` is the http4s Ember client behind it and `HttpKeyResolutionService.ember`: per-request timeout, connection pool, no redirects. Both adapters also take any http4s `Client` |
-| App | `authorizationserver.wiring.Application`, `authorizationserver.config.ServerSettings`, `authorizationserver.wiring.ServerLauncher`, `authorizationserver.config.Registrations` | Configuration from the environment and a registrations file, checked before listening; the grants follow from the registered domains; Ember server with health routes; graceful shutdown |
+| Outgoing HTTP | `core.service.OutgoingHttpService`, `http.client.Http4sOutgoingHttpService` | The client sends its requests through the port ([ADR 15](docs/adr/0015-chaining-client-behind-a-port.md)), e.g. `Http4sOutgoingHttpService.ember(config.timeout).map(ChainingClientService(config, _))`. Every call has a size limit and a timeout. `http.client.emberClient` is the http4s Ember client behind it and `HttpKeyResolutionService.ember`: per-request timeout, connection pool, no redirects. Both adapters also take any http4s `Client`. On ZIO: `ZioHttpOutgoingHttpService.live`, and `http.client.verifyingClient` behind it. **Do not pass zio-http's `Client.default`: it accepts any TLS certificate** |
+| App | `authorizationserver.wiring.Application`, `authorizationserver.config.ServerSettings`, `authorizationserver.wiring.ServerLauncher` (ZIO: `HttpServer`), `authorizationserver.config.Registrations` | Configuration from the environment and a registrations file, checked before listening; the grants follow from the registered domains; health routes; graceful shutdown |
 
 ### Choices on what the RFC leaves open
 
@@ -111,8 +129,10 @@ Requires a JDK and sbt 2.1.3. The project uses Scala 3.9.0 with strict compiler 
 ```sh
 sbt --client compile
 sbt --client test                # every module
-sbt --client jwtGrant/test       # one module: core, clientAuthentication, tokenExchange, jwtGrant, http,
-                                 #   chainingClient, authorizationServer, it
+sbt --client jwtGrant/test       # the rules of one role: core, clientAuthentication, tokenExchange, jwtGrant,
+                                 #   chainingClient, authorizationServer
+sbt --client catsJwtGrant/test   # one role on cats: catsCore, ..., catsHttp, catsAuthorizationServer, catsIt
+sbt --client zioJwtGrant/test    # one role on ZIO: zioCoreModule, ..., zioHttpModule, zioAuthorizationServer, zioIt
 sbt --client scalafmtCheckAll
 ```
 
@@ -122,13 +142,20 @@ The AS reads its settings from environment variables (`ServerSettings`) and its 
 by `REGISTRATIONS_FILE` (`Registrations`). Listing `target_domains` turns on the token exchange, `trusted_domains` the
 JWT grant. A configuration error is logged in one line and the process exits with status 1.
 
+The cats and the ZIO server read the same settings and the same file, and answer alike; run either.
+
 ```sh
-sbt --client authorizationServer/Docker/publishLocal
+sbt --client catsAuthorizationServer/Docker/publishLocal
 docker compose up      # the same image as domain A on localhost:8081 and as domain B on localhost:8082
+
+# or the ZIO server
+sbt --client zioAuthorizationServer/Docker/publishLocal
+AS_IMAGE=authorization-server-zio docker compose up
 ```
 
-`sbt --client authorizationServer/stage` builds a start script under
-`target/out/jvm/scala-3.9.0/authorization-server/universal/stage/bin/` instead. The development configuration and a
+`sbt --client catsAuthorizationServer/stage` builds a start script under
+`target/out/jvm/scala-3.9.0/authorization-server/universal/stage/bin/` instead (`zioAuthorizationServer/stage`: under
+`authorization-server-zio`). The development configuration and a
 walk through the chain with curl are in [deploy/local](deploy/local/README.md); its keys are public and for local use
 only.
 

@@ -15,8 +15,9 @@ grants from one token endpoint.
 
 The client secret of `client-a` is `dev-secret-client-a`; the files hold only its SHA-256.
 
-Every setting is described in `ServerSettings` (environment variables) and in `Registrations` (the JSON file), both
-in `modules/authorization-server/.../config`. Elsewhere, take `SIGNING_KEY` from a secret store, give each domain's
+The cats and the ZIO server read the same files. Every setting is described in `ServerSettings` (environment variables,
+in `modules/cats/authorization-server/.../config` or `modules/zio/...`) and in `Registrations` (the JSON file, in
+`modules/authorization-server/.../config`). Elsewhere, take `SIGNING_KEY` from a secret store, give each domain's
 keys as `jwks_uri` or `issuer_metadata` so they can rotate, and put the registrations file in a config map or move
 the registrations to a database (see `modules/postgres/README.md`).
 

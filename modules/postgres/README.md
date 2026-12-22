@@ -1,7 +1,8 @@
 # postgres (not built yet)
 
 The future adapter module for PostgreSQL. It is not in `build.sbt` until its first adapter is written; this file says
-what goes in it.
+what goes in it. It has the ports of one effect library, so it becomes `modules/cats/postgres`, `modules/zio/postgres`
+or both ([ADR 16](../../docs/adr/0016-rules-shared-by-cats-and-zio.md)); the names below are those of the cats version.
 
 | Adapter | Port | Table |
 |---|---|---|
@@ -26,7 +27,8 @@ feature module's `persistence` package.
 - The services call the ports on every token request: cache reads for a few seconds if the database is remote, short
   enough that disabling an entry takes effect quickly.
 - Schema migrations (e.g. Flyway) in `src/main/resources/db/migration`.
-- Depends on `client-authentication`, `token-exchange`, `jwt-grant` and a database library (e.g. skunk or doobie);
+- Depends on that version's `client-authentication`, `token-exchange` and `jwt-grant`, and a database library (e.g.
+  skunk or doobie, or zio-jdbc);
   only the app depends on it, and chooses it in `wiring.Application` with the connection settings from the
   environment.
-- Test it against a real Postgres (Testcontainers), in the `it` module.
+- Test it against a real Postgres (Testcontainers), in `it/cats` or `it/zio`.

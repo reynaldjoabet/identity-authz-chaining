@@ -1,14 +1,16 @@
 # One authorization server image, run twice: as domain A's AS and as domain B's. Each gets its own settings and
 # registrations; which grants it serves follows from its registrations file. For local development and demos.
 #
-#   sbt --client authorizationServer/Docker/publishLocal
+#   sbt --client catsAuthorizationServer/Docker/publishLocal
 #   docker compose up
+#
+# For the ZIO server, publish zioAuthorizationServer instead and set AS_IMAGE=authorization-server-zio.
 #
 # A answers on http://localhost:8081, B on http://localhost:8082. Their issuers are https://as.a.example and
 # https://as.b.example: in production TLS is ended in front of the servers, which listen on plain HTTP. B trusts A with
 # A's public key from its registrations file, so it fetches nothing. See deploy/local/README.md.
 x-authorization-server: &authorization-server
-  image: authorization-server:latest
+  image: ${AS_IMAGE:-authorization-server}:latest
   read_only: true
   restart: unless-stopped
 
