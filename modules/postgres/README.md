@@ -36,4 +36,4 @@ A stored value that breaks its rule fails the request. It is never taken for "no
 
 Every adapter passes the same tests as the in-memory one (`ClientRepositorySuite`, `TargetDomainRepositorySuite`,
 `TrustedDomainRepositorySuite`, and `*Spec` on ZIO), against a real PostgreSQL. The tests start it themselves
-(`TestDatabase`), without Docker, and give each test a database of its own.
+(`TestDatabase`) in Docker, which must be running, and give each test a database of its own.

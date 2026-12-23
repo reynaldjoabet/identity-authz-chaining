@@ -2,26 +2,25 @@ import sbt._
 
 object Dependencies {
   private object Version {
-    val munit            = "1.3.7"
-    val munitCatsEffect  = "2.2.1"
-    val catsEffect       = "3.7.1"
-    val http4s           = "0.23.39"
-    val jsoniter         = "2.45.0"
-    val nimbusJoseJwt    = "10.11"
-    val iron             = "3.4.1"
-    val log4cats         = "2.8.0"
-    val ciris            = "3.15.2"
-    val logback          = "1.5.32"
-    val zio              = "2.1.28"
-    val zioHttp          = "3.12.1"
-    val zioLogging       = "2.5.5"
-    val doobie           = "1.0.0-RC13" // the one iron-doobie is built for
-    val skunk            = "2.0.0-RC3"
-    val magnum           = "2.0.0"
-    val quill            = "4.9.0"
-    val postgresql       = "42.7.15"
-    val embeddedPostgres = "2.2.3"
-    val postgresBinaries = "19.0.0"
+    val munit           = "1.3.7"
+    val munitCatsEffect = "2.2.1"
+    val catsEffect      = "3.7.1"
+    val http4s          = "0.23.39"
+    val jsoniter        = "2.45.0"
+    val nimbusJoseJwt   = "10.11"
+    val iron            = "3.4.1"
+    val log4cats        = "2.8.0"
+    val ciris           = "3.15.2"
+    val logback         = "1.5.32"
+    val zio             = "2.1.28"
+    val zioHttp         = "3.12.1"
+    val zioLogging      = "2.5.5"
+    val doobie          = "1.0.0-RC13" // the one iron-doobie is built for
+    val skunk           = "2.0.0-RC3"
+    val magnum          = "2.0.0"
+    val quill           = "4.9.0"
+    val postgresql      = "42.7.15"
+    val testcontainers  = "2.0.5"
   }
 
   lazy val munit           = "org.scalameta" %% "munit" % Version.munit
@@ -89,10 +88,8 @@ object Dependencies {
   // The Postgres JDBC driver, for Magnum and Quill. doobie-postgres brings its own; skunk needs none.
   lazy val postgresql = "org.postgresql" % "postgresql" % Version.postgresql
 
-  // A real PostgreSQL for tests, without Docker. The library brings the programs for Linux, Windows and Intel Macs.
-  lazy val embeddedPostgres       = "io.zonky.test" % "embedded-postgres" % Version.embeddedPostgres
-  lazy val embeddedPostgresMacArm =
-    "io.zonky.test.postgres" % "embedded-postgres-binaries-darwin-arm64v8" % Version.postgresBinaries
+  // For tests: a PostgreSQL in Docker. TestDatabase names the image.
+  lazy val testcontainersPostgres = "org.testcontainers" % "testcontainers-postgresql" % Version.testcontainers
 
   // JOSE / JWT: parsing, signing and verifying. The WAG rules live in this project.
   lazy val nimbusJoseJwt =

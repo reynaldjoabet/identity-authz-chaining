@@ -1,18 +1,23 @@
 package identitychaining.testkit
 
-import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import java.nio.charset.StandardCharsets
 import java.sql.{Connection, SQLException}
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import javax.sql.DataSource
+import org.postgresql.ds.PGSimpleDataSource
+import org.testcontainers.postgresql.PostgreSQLContainer
+import org.testcontainers.utility.DockerImageName
 import scala.util.Using
 
-/** A database with the empty tables of `V1__registrations.sql`, on a PostgreSQL that this JVM starts once. */
+/** A database with the empty tables of `V1__registrations.sql`, on a PostgreSQL that this JVM starts once, in Docker.
+  */
 final class TestDatabase private (val name: String) {
-  val host: String           = "localhost"
-  val port: Int              = TestDatabase.server.getPort
+  val host: String           = TestDatabase.server.getHost
+  val port: Int              = TestDatabase.server.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT)
   val user: String           = TestDatabase.User
-  val dataSource: DataSource = TestDatabase.server.getDatabase(user, name)
+  val password: String       = TestDatabase.Password
+  val dataSource: DataSource = TestDatabase.dataSource(name)
 
   /** Runs `write` in one transaction, or says why the database refused it. */
   def write(write: Connection => Unit): Either[String, Unit] =
@@ -29,10 +34,35 @@ final class TestDatabase private (val name: String) {
 
 object TestDatabase {
   private val User     = "postgres"
+  private val Password = UUID.randomUUID().toString // Docker opens the port to the local network
   private val Template = "registrations"
   private val count    = AtomicInteger()
 
-  private lazy val server: EmbeddedPostgres = EmbeddedPostgres.start()
+  // By tag and digest, so that it doesn't change by itself. Nothing proposes updates: do it with the PostgreSQL version.
+  private val Image =
+    "postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8"
+
+  // Testcontainers removes it when this JVM ends, even if that is a crash.
+  private lazy val server: PostgreSQLContainer = {
+    val container = PostgreSQLContainer(DockerImageName.parse(Image).asCompatibleSubstituteFor("postgres"))
+      .withUsername(User)
+      .withDatabaseName(User)
+      .withPassword(Password)
+    // Without fsync, which only protects against a crash; many tests connect at once.
+    container.setCommand("postgres", "-c", "fsync=off", "-c", "max_connections=300")
+    container.start()
+    container
+  }
+
+  private def dataSource(database: String): DataSource = {
+    val source = PGSimpleDataSource()
+    source.setServerNames(Array(server.getHost))
+    source.setPortNumbers(Array(server.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT)))
+    source.setDatabaseName(database)
+    source.setUser(User)
+    source.setPassword(Password)
+    source
+  }
 
   // Copying a finished database is much faster than creating the tables for each test.
   private lazy val template: String = {
@@ -40,11 +70,11 @@ object TestDatabase {
       String(in.readAllBytes(), StandardCharsets.UTF_8)
     }
     onServer(s"CREATE DATABASE $Template")
-    execute(server.getDatabase(User, Template), schema)
+    execute(dataSource(Template), schema)
     Template
   }
 
-  /** Starts the server. The first start on a computer unpacks it, which can take longer than a test may. */
+  /** Starts the server. The first start on a computer downloads the image, which can take longer than a test may. */
   def start(): Unit = synchronized { val _ = template }
 
   def create(): TestDatabase = synchronized {
@@ -53,7 +83,7 @@ object TestDatabase {
     new TestDatabase(name)
   }
 
-  private def onServer(sql: String): Unit = execute(server.getPostgresDatabase, sql)
+  private def onServer(sql: String): Unit = execute(dataSource(User), sql)
 
   private def execute(on: DataSource, sql: String): Unit =
     Using.resource(on.getConnection()) { connection =>

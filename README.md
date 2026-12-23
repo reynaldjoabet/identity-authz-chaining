@@ -127,7 +127,7 @@ where the table gives another. The ZIO services also have a `layer`, and fail wi
 
 ## Build and test
 
-Requires a JDK and sbt 2.1.3. The project uses Scala 3.9.0 with strict compiler options
+Requires a JDK, sbt 2.1.3 and, for the tests, a running Docker. The project uses Scala 3.9.0 with strict compiler options
 (`-language:strictEquality`, `-Wvalue-discard`, `-Wnonunit-statement`).
 
 ```sh

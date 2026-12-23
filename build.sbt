@@ -47,9 +47,11 @@ lazy val jsonMacros = jsoniterMacros % "compile-internal"
 lazy val catsTests = Seq(munit % Test, munitCatsEffect % Test)
 lazy val zioTests  = Seq(zioTest % Test, zioTestSbt % Test)
 
-lazy val postgresTests = Seq(embeddedPostgres % Test, embeddedPostgresMacArm % Test, postgresql % Test)
+lazy val postgresTests = Seq(testcontainersPostgres % Test, postgresql % Test)
 
-/** The tests start a PostgreSQL that stops with their JVM, so they get one of their own: sbt's keeps running. */
+/** The tests start a PostgreSQL in Docker that is removed when their JVM ends, so they get one of their own: sbt's
+  * keeps running.
+  */
 lazy val postgresTestJvm = Seq(Test / fork := true)
 
 /** What both runnable servers have in common. `sbt <project>/Docker/publishLocal` builds the image (see
