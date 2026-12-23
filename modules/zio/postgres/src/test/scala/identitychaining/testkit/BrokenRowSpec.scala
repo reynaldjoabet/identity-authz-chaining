@@ -1,7 +1,7 @@
 package identitychaining.testkit
 
 import zio.test.{Spec, TestResult, ZIOSpecDefault, assertTrue}
-import zio.{Cause, Scope, URIO, ZIO}
+import zio.{Cause, Scope, URIO}
 
 import identitychaining.clientauth.persistence.{MagnumClientRepository, QuillClientRepository}
 import identitychaining.clientauth.service.ClientRepository
@@ -13,11 +13,12 @@ import identitychaining.tokenexchange.service.TargetDomainRepository
 object BrokenRowSpec extends ZIOSpecDefault {
 
   private def refusesClient(repository: URIO[Scope, Either[String, ClientRepository]]) =
-    ZIO.scoped(repository.map(valid).flatMap(_.find(BrokenRows.client))).sandbox.either.map(diesOf(BrokenRows.UrlRule))
+    repository.map(valid).flatMap(_.find(BrokenRows.client)).sandbox.either.map(diesOf(BrokenRows.UrlRule))
 
   private def refusesTarget(repository: URIO[Scope, Either[String, TargetDomainRepository]]) =
-    ZIO
-      .scoped(repository.map(valid).flatMap(_.forResource(BrokenRows.resource)))
+    repository
+      .map(valid)
+      .flatMap(_.forResource(BrokenRows.resource))
       .sandbox
       .either
       .map(diesOf(BrokenRows.ScopeRule))
@@ -27,7 +28,7 @@ object BrokenRowSpec extends ZIOSpecDefault {
     assertTrue(refused)
   }
 
-  def spec: Spec[Any, Any] = suite("A stored value that breaks the rule of its type is refused")(
+  def spec: Spec[Scope, Any] = suite("A stored value that breaks the rule of its type is refused")(
     test("Magnum: a column")(
       refusesClient(ZioDatabase.magnum(BrokenRows.insertClient)(MagnumClientRepository.layer))
     ),

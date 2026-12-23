@@ -2,7 +2,7 @@ package identitychaining.tokenexchange.service
 
 import zio.test.Assertion.equalTo
 import zio.test.{Spec, ZIOSpecDefault, assert, assertTrue}
-import zio.{Scope, URIO, ZIO}
+import zio.{Scope, URIO}
 
 import identitychaining.tokenexchange.domain.TargetDomain
 import identitychaining.testkit.TargetDomainRepositoryCases.*
@@ -16,26 +16,22 @@ import identitychaining.testkit.TestValues.valid
 abstract class TargetDomainRepositorySpec(name: String) extends ZIOSpecDefault {
 
   /** A repository that holds exactly these, or why they were refused. A database adapter writes them to empty tables
-    * here, and clears up when the scope ends.
+    * here, and clears up when the scope ends: ZIO Test gives each test one of its own.
     */
   protected def repositoryOf(domains: List[TargetDomain]): URIO[Scope, Either[String, TargetDomainRepository]]
 
-  final def spec: Spec[Any, Any] = {
+  final def spec: Spec[Scope, Any] = {
     val lookupTests = byResource.map { (name, value, expected) =>
       test(name) {
-        ZIO
-          .scoped(repositoryOf(targets).map(valid).flatMap(_.forResource(value)))
-          .map(found => assert(found)(equalTo(expected)))
+        repositoryOf(targets).map(valid).flatMap(_.forResource(value)).map(found => assert(found)(equalTo(expected)))
       }
     } ++ byAudience.map { (name, value, expected) =>
       test(name) {
-        ZIO
-          .scoped(repositoryOf(targets).map(valid).flatMap(_.forAudience(value)))
-          .map(found => assert(found)(equalTo(expected)))
+        repositoryOf(targets).map(valid).flatMap(_.forAudience(value)).map(found => assert(found)(equalTo(expected)))
       }
     }
     val refusalTests = refused.map { (name, domains) =>
-      test(s"refuses $name")(ZIO.scoped(repositoryOf(domains)).map(r => assertTrue(r.isLeft)))
+      test(s"refuses $name")(repositoryOf(domains).map(r => assertTrue(r.isLeft)))
     }
     suite(name)((lookupTests ++ refusalTests)*)
   }

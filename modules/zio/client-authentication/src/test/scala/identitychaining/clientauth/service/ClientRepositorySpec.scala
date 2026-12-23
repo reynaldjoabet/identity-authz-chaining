@@ -1,7 +1,7 @@
 package identitychaining.clientauth.service
 
 import zio.test.{Spec, ZIOSpecDefault, assertTrue}
-import zio.{Scope, URIO, ZIO}
+import zio.{Scope, URIO}
 
 import identitychaining.clientauth.domain.RegisteredClient
 import identitychaining.testkit.ClientRepositoryCases.*
@@ -15,20 +15,18 @@ import identitychaining.testkit.TestValues.valid
 abstract class ClientRepositorySpec(name: String) extends ZIOSpecDefault {
 
   /** A repository that holds exactly these, or why they were refused. A database adapter writes them to empty tables
-    * here, and clears up when the scope ends.
+    * here, and clears up when the scope ends: ZIO Test gives each test one of its own.
     */
   protected def repositoryOf(clients: List[RegisteredClient]): URIO[Scope, Either[String, ClientRepository]]
 
-  final def spec: Spec[Any, Any] = {
+  final def spec: Spec[Scope, Any] = {
     val lookupTests = lookups.map { (name, value, expected) =>
       test(name) {
-        ZIO
-          .scoped(repositoryOf(registered).map(valid).flatMap(_.find(value)))
-          .map(found => assertTrue(same(found, expected)))
+        repositoryOf(registered).map(valid).flatMap(_.find(value)).map(found => assertTrue(same(found, expected)))
       }
     }
     val refusalTests = refused.map { (name, clients) =>
-      test(s"refuses $name")(ZIO.scoped(repositoryOf(clients)).map(r => assertTrue(r.isLeft)))
+      test(s"refuses $name")(repositoryOf(clients).map(r => assertTrue(r.isLeft)))
     }
     suite(name)((lookupTests ++ refusalTests)*)
   }

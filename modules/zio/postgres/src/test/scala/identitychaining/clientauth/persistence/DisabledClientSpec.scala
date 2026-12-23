@@ -2,7 +2,7 @@ package identitychaining.clientauth.persistence
 
 import java.sql.Connection
 import zio.test.{Spec, ZIOSpecDefault, assertTrue}
-import zio.{Scope, URIO, ZIO}
+import zio.{Scope, URIO}
 
 import identitychaining.clientauth.service.ClientRepository
 import identitychaining.testkit.TestValues.valid
@@ -17,9 +17,9 @@ object DisabledClientSpec extends ZIOSpecDefault {
   }
 
   private def finds(repository: URIO[Scope, Either[String, ClientRepository]]) =
-    ZIO.scoped(repository.map(valid).flatMap(_.find(client.id))).map(_.isDefined)
+    repository.map(valid).flatMap(_.find(client.id)).map(_.isDefined)
 
-  def spec: Spec[Any, Any] = suite("A disabled client is not found")(
+  def spec: Spec[Scope, Any] = suite("A disabled client is not found")(
     test("by Magnum")(finds(ZioDatabase.magnum(write)(MagnumClientRepository.layer)).map(found => assertTrue(!found))),
     test("by Quill")(finds(ZioDatabase.quill(write)(QuillClientRepository.layer)).map(found => assertTrue(!found)))
   )

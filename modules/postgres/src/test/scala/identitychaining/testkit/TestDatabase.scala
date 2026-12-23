@@ -71,6 +71,8 @@ object TestDatabase {
     }
     onServer(s"CREATE DATABASE $Template")
     execute(dataSource(Template), schema)
+    // A database with a connection can't be copied, so nobody may connect to this one any more.
+    onServer(s"ALTER DATABASE $Template WITH ALLOW_CONNECTIONS false")
     Template
   }
 
