@@ -39,10 +39,15 @@ CREATE TABLE target_domain_audience (
 CREATE INDEX ON target_domain_audience (domain_id);
 
 -- A domain with no name could never be asked for. Checked at commit, since the names are inserted after the domain.
+--
+-- The check locks the domain first. Without that, two transactions that each remove one of its last two names both still
+-- see the other's name, and both pass. This holds in READ COMMITTED, the default: there the queries after the lock see
+-- what the other transaction committed. Whoever changes names therefore needs the UPDATE right on target_domain.
 CREATE FUNCTION target_domain_has_a_name() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   checked text := CASE TG_TABLE_NAME WHEN 'target_domain' THEN to_jsonb(NEW) ->> 'id' ELSE to_jsonb(OLD) ->> 'domain_id' END;
 BEGIN
+  PERFORM FROM target_domain WHERE id = checked FOR NO KEY UPDATE;
   IF EXISTS (SELECT FROM target_domain WHERE id = checked)
     AND NOT EXISTS (SELECT FROM target_domain_resource WHERE domain_id = checked)
     AND NOT EXISTS (SELECT FROM target_domain_audience WHERE domain_id = checked)

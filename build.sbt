@@ -121,6 +121,7 @@ lazy val authorizationServer = project
 lazy val postgres = project
   .in(file("modules/postgres"))
   .dependsOn(tokenExchange % withTests, jwtGrant % withTests)
+  .settings(postgresTestJvm)
   .settings(
     name := "identity-authz-chaining-postgres",
     libraryDependencies ++= postgresTests
